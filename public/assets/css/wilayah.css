@@ -214,6 +214,8 @@ code {
     font-size: 0.98rem;
     letter-spacing: -0.02em;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .brand-accent {
@@ -306,7 +308,7 @@ code {
 }
 
 .theme-label,
-.header-add-btn {
+.btn.header-add-btn {
     display: none;
 }
 
@@ -1553,11 +1555,11 @@ code {
         display: inline;
     }
 
-    .header-add-btn {
+    .btn.header-add-btn {
         display: inline-flex;
     }
 
-    .mobile-add-btn {
+    .btn.mobile-add-btn {
         display: none;
     }
 
