@@ -5,6 +5,15 @@ use CodeIgniter\Router\RouteCollection;
 /** @var RouteCollection $routes */
 $routes->get('/', 'Home::index');
 
+$routes->group('panel', function ($routes) {
+    $routes->get('data', 'Home::dataLengkap');
+    $routes->post('perbarui', 'Home::perbaruiDariLayanan');
+    $routes->post('sinkron', 'Home::aksiSinkron');
+    $routes->post('kirim-cuaca', 'Home::aksiKirimCuaca');
+    $routes->post('kota', 'Home::tambahKota');
+    $routes->delete('kota/(:num)', 'Home::hapusKota/$1');
+});
+
 $routes->group('api', ['namespace' => 'App\Controllers\Api', 'filter' => 'apikey'], function ($routes) {
     $routes->post('wilayah/sinkron', 'Wilayah::sinkronKota');
     $routes->post('wilayah/kirim-ke-cuaca', 'Wilayah::kirimKeCuaca');

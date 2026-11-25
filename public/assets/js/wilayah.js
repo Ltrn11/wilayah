@@ -1,0 +1,1259 @@
+(function () {
+    'use strict';
+
+    const BASE_URL = (window.WILAYAH_BASE_URL || '').replace(/\/$/, '');
+    const initialEl = document.getElementById('initial-snapshot');
+    let snapshot = initialEl ? JSON.parse(initialEl.textContent || '{}') : { kota: [], ringkasan: [], statistik: {}, status_layanan: {}, batas_km: 500 };
+
+    const state = {
+        selectedCityId: null,
+        compAId: null,
+        compBId: null,
+        provFilter: 'ALL',
+        searchQuery: '',
+        dataFilter: 'all',
+        viewMode: 'card',
+        page: 1,
+        showOverlay: true,
+        lastFocusBeforeModal: null,
+    };
+
+    let mapInstance = null;
+    let tileLayer = null;
+    let cityLayer = null;
+    let quakeLayer = null;
+    let overlayLayer = null;
+    let usingSvgFallback = false;
+    let svgZoom = 1;
+
+    function apiUrl(path) {
+        return BASE_URL + path;
+    }
+
+    function escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function formatCoord(lat, lon) {
+        if (lat === null || lon === null || lat === undefined || lon === undefined) {
+            return 'Belum tersedia';
+        }
+        return `${Number(lat).toFixed(4)}, ${Number(lon).toFixed(4)}`;
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+        const R = 6371;
+        const toRad = (deg) => (deg * Math.PI) / 180;
+        const dLat = toRad(lat2 - lat1);
+        const dLon = toRad(lon2 - lon1);
+        const a = Math.sin(dLat / 2) ** 2
+            + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function getKotaList() {
+        return Array.isArray(snapshot.kota) ? snapshot.kota : [];
+    }
+
+    function getRingkasanList() {
+        return Array.isArray(snapshot.ringkasan) ? snapshot.ringkasan : [];
+    }
+
+    function findCityById(id) {
+        return getKotaList().find((k) => Number(k.id) === Number(id)) || null;
+    }
+
+    function pickInitialIds() {
+        const list = getKotaList();
+        if (list.length === 0) {
+            state.selectedCityId = null;
+            state.compAId = null;
+            state.compBId = null;
+            return;
+        }
+
+        if (!findCityById(state.selectedCityId)) {
+            const withBoth = list.find((k) => k.cuaca && k.gempa && k.gempa.length > 0);
+            const withWeather = list.find((k) => k.cuaca);
+            state.selectedCityId = (withBoth || withWeather || list[0]).id;
+        }
+
+        if (!findCityById(state.compAId)) {
+            state.compAId = state.selectedCityId;
+        }
+
+        if (!findCityById(state.compBId) || Number(state.compBId) === Number(state.compAId)) {
+            const altWeather = list.find((k) => k.cuaca && Number(k.id) !== Number(state.compAId));
+            const altAny = list.find((k) => Number(k.id) !== Number(state.compAId));
+            state.compBId = (altWeather || altAny || list[0]).id;
+        }
+    }
+
+    function showFeedback(type, message) {
+        const el = document.getElementById('status-aksi');
+        if (!el) return;
+        el.hidden = false;
+        el.className = 'action-feedback is-' + type;
+        el.textContent = message;
+    }
+
+    function getThemeColors() {
+        const theme = document.documentElement.getAttribute('data-theme') || 'dark';
+        if (theme === 'light') {
+            return {
+                city: '#0369a1',
+                weather: '#065f46',
+                quake: '#b45309',
+                selected: '#0f172a',
+                tile: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+                svgBg: '#e2e8f0',
+                svgGrid: '#94a3b8',
+                svgText: '#334155',
+            };
+        }
+        return {
+            city: '#38bdf8',
+            weather: '#34d399',
+            quake: '#ffc174',
+            selected: '#ffffff',
+            tile: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+            svgBg: '#060e20',
+            svgGrid: '#25324c',
+            svgText: '#9aa8b8',
+        };
+    }
+
+    function syncThemeButton() {
+        const theme = document.documentElement.getAttribute('data-theme') || 'dark';
+        const btn = document.getElementById('btn-tema');
+        const label = document.getElementById('label-tema');
+        const iconDark = document.getElementById('ikon-tema-gelap');
+        const iconLight = document.getElementById('ikon-tema-terang');
+        if (!btn) return;
+
+        const isLight = theme === 'light';
+        btn.setAttribute('aria-pressed', String(isLight));
+        btn.setAttribute('aria-label', isLight ? 'Ubah ke mode gelap' : 'Ubah ke mode terang');
+        if (label) label.textContent = isLight ? 'Gelap' : 'Terang';
+        if (iconDark) iconDark.hidden = isLight;
+        if (iconLight) iconLight.hidden = !isLight;
+    }
+
+    function toggleTheme() {
+        const current = document.documentElement.getAttribute('data-theme') || 'dark';
+        const next = current === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        try {
+            localStorage.setItem('wilayah-theme', next);
+        } catch (e) {}
+        syncThemeButton();
+        updateMapTheme();
+        renderMapData();
+    }
+
+    function updateMapTheme() {
+        if (!mapInstance || !window.L) return;
+        const colors = getThemeColors();
+        if (tileLayer) {
+            mapInstance.removeLayer(tileLayer);
+        }
+        tileLayer = window.L.tileLayer(colors.tile, {
+            maxZoom: 18,
+            attribution: '&copy; OpenStreetMap &copy; CARTO',
+        }).addTo(mapInstance);
+    }
+
+    function initMap() {
+        const container = document.getElementById('peta-leaflet');
+        const fallback = document.getElementById('peta-svg-fallback');
+        if (!container) return;
+
+        if (typeof window.L === 'undefined') {
+            usingSvgFallback = true;
+            container.hidden = true;
+            if (fallback) fallback.hidden = false;
+            renderSvgFallbackMap();
+            return;
+        }
+
+        usingSvgFallback = false;
+        container.hidden = false;
+        if (fallback) fallback.hidden = true;
+
+        mapInstance = window.L.map(container, {
+            center: [2.05, 98.45],
+            zoom: 6,
+            zoomControl: false,
+            scrollWheelZoom: false,
+        });
+
+        updateMapTheme();
+        overlayLayer = window.L.layerGroup().addTo(mapInstance);
+        cityLayer = window.L.layerGroup().addTo(mapInstance);
+        quakeLayer = window.L.layerGroup().addTo(mapInstance);
+
+        renderMapData();
+    }
+
+    function getFilteredCitiesForMap() {
+        const list = getKotaList();
+        if (state.provFilter === 'ALL') return list;
+        return list.filter((k) => k.provinsi === state.provFilter);
+    }
+
+    function renderMapData() {
+        if (usingSvgFallback) {
+            renderSvgFallbackMap();
+            return;
+        }
+        if (!mapInstance || !window.L) return;
+
+        const colors = getThemeColors();
+        const cities = getFilteredCitiesForMap();
+        const quakes = getRingkasanList();
+        const selected = findCityById(state.selectedCityId);
+
+        cityLayer.clearLayers();
+        quakeLayer.clearLayers();
+        overlayLayer.clearLayers();
+
+        if (state.showOverlay && selected && selected.latitude !== null && selected.longitude !== null) {
+            const batasKm = Number(snapshot.batas_km || 500);
+            window.L.circle([selected.latitude, selected.longitude], {
+                radius: batasKm * 1000,
+                color: colors.city,
+                weight: 1.5,
+                dashArray: '6 6',
+                fillColor: colors.city,
+                fillOpacity: 0.05,
+                interactive: false,
+            }).addTo(overlayLayer);
+        }
+
+        cities.forEach((k) => {
+            if (k.latitude === null || k.longitude === null) return;
+            const isSelected = Number(k.id) === Number(state.selectedCityId);
+            const hasWeather = Boolean(k.cuaca);
+            const fillColor = hasWeather ? colors.weather : colors.city;
+
+            const marker = window.L.circleMarker([k.latitude, k.longitude], {
+                radius: isSelected ? 9 : (hasWeather ? 7 : 5),
+                color: isSelected ? colors.selected : fillColor,
+                weight: isSelected ? 2.5 : 1.5,
+                fillColor: fillColor,
+                fillOpacity: isSelected ? 0.95 : 0.78,
+            });
+
+            const cuacaLine = k.cuaca
+                ? `Suhu ${k.cuaca.suhu}&deg;C &middot; Hujan ${k.cuaca.hujan} mm`
+                : 'Belum ada laporan cuaca';
+
+            marker.bindPopup(
+                `<strong>${escapeHtml(k.nama)}</strong><br>` +
+                `<span>${escapeHtml(k.provinsi)} (${escapeHtml(k.kode)})</span><br>` +
+                `<span>${cuacaLine}</span>`
+            );
+            marker.on('click', () => {
+                selectCity(k.id, false);
+            });
+            marker.addTo(cityLayer);
+        });
+
+        quakes.forEach((g) => {
+            const marker = window.L.circleMarker([g.latitude, g.longitude], {
+                radius: Math.max(7, Math.min(14, g.magnitudo * 1.9)),
+                color: colors.quake,
+                weight: 2,
+                fillColor: colors.quake,
+                fillOpacity: 0.45,
+            });
+
+            const targetText = g.kota
+                ? `Wilayah terdekat: ${escapeHtml(g.kota)} (${g.jarak_km} km)`
+                : `Di luar radius pantauan (${g.jarak_km} km)`;
+
+            marker.bindPopup(
+                `<strong>Gempa M ${escapeHtml(g.magnitudo)}</strong><br>` +
+                `<span>${escapeHtml(g.wilayah)}</span><br>` +
+                `<span>${targetText}</span>`
+            );
+            marker.on('click', () => {
+                if (g.kota_id) {
+                    selectCity(g.kota_id, false);
+                }
+            });
+            marker.addTo(quakeLayer);
+
+            if (state.showOverlay && g.kota_lat !== null && g.kota_lon !== null) {
+                window.L.polyline(
+                    [[g.latitude, g.longitude], [g.kota_lat, g.kota_lon]],
+                    {
+                        color: colors.quake,
+                        weight: 2,
+                        dashArray: '5 5',
+                        interactive: false,
+                    }
+                ).addTo(overlayLayer);
+            }
+        });
+    }
+
+    function renderSvgFallbackMap() {
+        const container = document.getElementById('peta-svg-fallback');
+        if (!container) return;
+
+        const colors = getThemeColors();
+        const cities = getFilteredCitiesForMap().filter((k) => k.latitude !== null && k.longitude !== null);
+        const quakes = getRingkasanList();
+
+        const minLon = 94.5;
+        const maxLon = 102.8;
+        const minLat = -3.6;
+        const maxLat = 6.4;
+        const width = 900;
+        const height = 440;
+
+        const projX = (lon) => ((lon - minLon) / (maxLon - minLon)) * (width - 90) + 45;
+        const projY = (lat) => height - (((lat - minLat) / (maxLat - minLat)) * (height - 70) + 35);
+
+        const vbW = width / svgZoom;
+        const vbH = height / svgZoom;
+        const vbX = (width - vbW) / 2;
+        const vbY = (height - vbH) / 2;
+
+        let gridLines = '';
+        for (let lat = -2; lat <= 6; lat += 2) {
+            const y = projY(lat).toFixed(1);
+            gridLines += `<line x1="0" y1="${y}" x2="${width}" y2="${y}" stroke="${colors.svgGrid}" stroke-dasharray="4 4" stroke-width="1" />`;
+            gridLines += `<text x="10" y="${Number(y) - 4}" fill="${colors.svgText}" font-size="11" font-family="JetBrains Mono, monospace">${lat}&deg;</text>`;
+        }
+
+        let lines = '';
+        let dots = '';
+        cities.forEach((k) => {
+            const cx = projX(k.longitude).toFixed(1);
+            const cy = projY(k.latitude).toFixed(1);
+            const isSelected = Number(k.id) === Number(state.selectedCityId);
+            const fill = k.cuaca ? colors.weather : colors.city;
+            const r = isSelected ? 8 : (k.cuaca ? 6 : 4.5);
+            dots += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${isSelected ? colors.selected : fill}" stroke-width="${isSelected ? 2.5 : 1}" data-svg-city="${k.id}" style="cursor:pointer"><title>${escapeHtml(k.nama)} (${escapeHtml(k.kode)})</title></circle>`;
+        });
+
+        quakes.forEach((g) => {
+            if (g.longitude < minLon || g.longitude > maxLon || g.latitude < minLat || g.latitude > maxLat) {
+                return;
+            }
+            const qx = projX(g.longitude).toFixed(1);
+            const qy = projY(g.latitude).toFixed(1);
+            if (state.showOverlay && g.kota_lat !== null && g.kota_lon !== null) {
+                lines += `<line x1="${qx}" y1="${qy}" x2="${projX(g.kota_lon).toFixed(1)}" y2="${projY(g.kota_lat).toFixed(1)}" stroke="${colors.quake}" stroke-width="2" stroke-dasharray="5 5" />`;
+            }
+            dots += `<circle cx="${qx}" cy="${qy}" r="9" fill="${colors.quake}" fill-opacity="0.5" stroke="${colors.quake}" stroke-width="2" data-svg-quake="${g.kota_id || ''}" style="cursor:pointer"><title>Gempa M ${g.magnitudo}: ${escapeHtml(g.wilayah)}</title></circle>`;
+        });
+
+        container.innerHTML = `<svg viewBox="${vbX.toFixed(1)} ${vbY.toFixed(1)} ${vbW.toFixed(1)} ${vbH.toFixed(1)}" width="100%" height="100%" role="img" aria-label="Peta sebaran wilayah Sumatera" style="background:${colors.svgBg};display:block">${gridLines}${lines}${dots}</svg>`;
+
+        container.querySelectorAll('[data-svg-city]').forEach((el) => {
+            el.addEventListener('click', () => selectCity(Number(el.getAttribute('data-svg-city')), false));
+        });
+        container.querySelectorAll('[data-svg-quake]').forEach((el) => {
+            const kid = Number(el.getAttribute('data-svg-quake'));
+            if (kid) el.addEventListener('click', () => selectCity(kid, false));
+        });
+    }
+
+    function fitMapToFilter() {
+        if (!mapInstance || !window.L) return;
+        const cities = getFilteredCitiesForMap().filter((k) => k.latitude !== null && k.longitude !== null);
+        if (cities.length === 0) {
+            mapInstance.setView([2.05, 98.45], 6);
+            return;
+        }
+        const bounds = window.L.latLngBounds(cities.map((k) => [k.latitude, k.longitude]));
+        mapInstance.fitBounds(bounds, { padding: [36, 36], maxZoom: 9 });
+    }
+
+    function renderStats() {
+        const stats = snapshot.statistik || {};
+        const perProv = stats.per_provinsi || {};
+        const layanan = snapshot.status_layanan || {};
+        const batas = Number(snapshot.batas_km || 500);
+
+        const setText = (id, val) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = String(val);
+        };
+
+        setText('stat-total-kota', stats.total_kota ?? 0);
+        setText('stat-rincian-prov', `Aceh ${perProv['ACEH'] ?? 0} · Sumut ${perProv['SUMATERA UTARA'] ?? 0} · Sumbar ${perProv['SUMATERA BARAT'] ?? 0}`);
+        setText('stat-total-cuaca', stats.total_rekam_cuaca ?? 0);
+        setText('stat-kota-cuaca', `${stats.kota_dengan_cuaca ?? 0} daerah terpantau`);
+        setText('stat-total-gempa', stats.total_gempa ?? 0);
+        setText('stat-cakupan-gempa', `${stats.gempa_dalam_cakupan ?? 0} dalam radius ${batas} km`);
+        setText('count-all', stats.total_kota ?? 0);
+        setText('count-aceh', perProv['ACEH'] ?? 0);
+        setText('count-sumut', perProv['SUMATERA UTARA'] ?? 0);
+        setText('count-sumbar', perProv['SUMATERA BARAT'] ?? 0);
+
+        const badge = document.getElementById('badge-status-layanan');
+        const teks = document.getElementById('teks-status-layanan');
+        if (badge && teks) {
+            badge.className = 'status-pill ' + (layanan.siap ? 'status-ok' : 'status-error');
+            teks.textContent = layanan.siap ? 'Pantauan Aktif' : 'Data Belum Tersedia';
+        }
+    }
+
+    function populateCitySelects() {
+        const list = getKotaList();
+        const selects = [
+            { el: document.getElementById('pilih-kota-detail'), value: state.selectedCityId },
+            { el: document.getElementById('pilih-komparasi-a'), value: state.compAId },
+            { el: document.getElementById('pilih-komparasi-b'), value: state.compBId },
+        ];
+
+        selects.forEach(({ el, value }) => {
+            if (!el) return;
+            el.innerHTML = list.map((k) => {
+                const selectedAttr = Number(k.id) === Number(value) ? ' selected' : '';
+                return `<option value="${k.id}"${selectedAttr}>${escapeHtml(k.nama)} (${escapeHtml(k.kode)})</option>`;
+            }).join('');
+        });
+    }
+
+    function findNearestQuakeForCity(city) {
+        const quakes = getRingkasanList();
+        if (!city || city.latitude === null || city.longitude === null || quakes.length === 0) {
+            return null;
+        }
+        const direct = quakes.find((q) => Number(q.kota_id) === Number(city.id));
+        if (direct) {
+            return { quake: direct, distanceKm: Number(direct.jarak_km), directMatch: true };
+        }
+        let nearest = null;
+        let minKm = Infinity;
+        quakes.forEach((q) => {
+            const d = haversineKm(city.latitude, city.longitude, q.latitude, q.longitude);
+            if (d < minKm) {
+                minKm = d;
+                nearest = q;
+            }
+        });
+        return nearest ? { quake: nearest, distanceKm: Math.round(minKm * 10) / 10, directMatch: false } : null;
+    }
+
+    function renderSelectedInspector() {
+        const city = findCityById(state.selectedCityId);
+        const focusName = document.getElementById('peta-fokus-nama');
+        const focusCoord = document.getElementById('peta-fokus-koordinat');
+        const cuacaEl = document.getElementById('konten-cuaca-detail');
+        const cuacaBadge = document.getElementById('cuaca-status-badge');
+        const cuacaWaktu = document.getElementById('cuaca-waktu-terima');
+        const gempaEl = document.getElementById('konten-gempa-detail');
+        const gempaBadge = document.getElementById('gempa-status-badge');
+        const gempaWaktu = document.getElementById('gempa-waktu-terima');
+        const hapusBtn = document.getElementById('btn-hapus-kota-aktif');
+
+        if (!city) {
+            if (focusName) focusName.textContent = 'Belum ada wilayah terpilih';
+            if (focusCoord) focusCoord.textContent = '-';
+            if (hapusBtn) hapusBtn.disabled = true;
+            if (cuacaEl) {
+                cuacaEl.innerHTML = `<div class="empty-inline"><p>Belum ada data wilayah. Tambahkan wilayah baru atau perbarui data.</p></div>`;
+            }
+            if (gempaEl) {
+                gempaEl.innerHTML = `<div class="empty-inline"><p>Belum ada catatan gempa yang dapat ditampilkan.</p></div>`;
+            }
+            return;
+        }
+
+        if (hapusBtn) hapusBtn.disabled = false;
+        if (focusName) focusName.textContent = `${city.nama} (${city.provinsi})`;
+        if (focusCoord) focusCoord.textContent = `${city.kode} · ${formatCoord(city.latitude, city.longitude)}`;
+
+        document.getElementById('detail-kode').textContent = `Kode ${city.kode}`;
+        document.getElementById('detail-provinsi').textContent = city.provinsi;
+        document.getElementById('detail-nama').textContent = city.nama;
+        document.getElementById('detail-lat').textContent = city.latitude !== null ? Number(city.latitude).toFixed(4) : '-';
+        document.getElementById('detail-lon').textContent = city.longitude !== null ? Number(city.longitude).toFixed(4) : '-';
+        document.getElementById('detail-prov-box').textContent = city.provinsi;
+        document.getElementById('detail-created').textContent = city.created_at || '-';
+
+        const selDetail = document.getElementById('pilih-kota-detail');
+        if (selDetail) selDetail.value = String(city.id);
+
+        if (city.cuaca) {
+            cuacaBadge.className = 'status-pill status-ok';
+            cuacaBadge.innerHTML = '<span class="status-dot" aria-hidden="true"></span><span>Tersedia</span>';
+            cuacaWaktu.textContent = city.cuaca.created_at || '-';
+
+            const historyItems = (city.riwayat_cuaca || []).slice(0, 3).map((item) =>
+                `<li><span class="mono-val">${escapeHtml(item.waktu || '-')}</span><span>${item.suhu ?? '-'}&deg;C &middot; ${item.hujan ?? '-'} mm</span></li>`
+            ).join('');
+
+            cuacaEl.innerHTML = `
+                <div class="reading-hero">
+                    <div>
+                        <div class="reading-big">${escapeHtml(city.cuaca.suhu)}&deg;C</div>
+                        <div class="reading-sub">Curah hujan: <strong>${escapeHtml(city.cuaca.hujan)} mm</strong></div>
+                    </div>
+                    <span class="code-chip">${escapeHtml(city.cuaca.waktu || 'Waktu pengamatan')}</span>
+                </div>
+                <dl class="detail-facts">
+                    <div class="fact-box">
+                        <dt>Riwayat Tercatat</dt>
+                        <dd class="mono-val">${(city.riwayat_cuaca || []).length} pengamatan</dd>
+                    </div>
+                    <div class="fact-box">
+                        <dt>Kondisi Hujan</dt>
+                        <dd>${Number(city.cuaca.hujan) > 0 ? 'Terdeteksi hujan' : 'Tidak ada hujan'}</dd>
+                    </div>
+                </dl>
+                ${historyItems ? `<ul class="history-list" aria-label="Riwayat pengamatan cuaca">${historyItems}</ul>` : ''}
+            `;
+        } else {
+            cuacaBadge.className = 'status-pill status-neutral';
+            cuacaBadge.innerHTML = '<span class="status-dot" aria-hidden="true"></span><span>Belum Tersedia</span>';
+            cuacaWaktu.textContent = 'Menunggu pembaruan';
+            cuacaEl.innerHTML = `
+                <div class="empty-inline">
+                    <p>Laporan cuaca untuk <strong>${escapeHtml(city.nama)}</strong> belum tersedia saat ini.</p>
+                    <p>Perbarui data terkini untuk mengambil informasi cuaca terbaru dari stasiun pemantauan.</p>
+                    <div>
+                        <button type="button" class="btn btn-secondary btn-sm" data-trigger-perbarui>Perbarui Data Terkini</button>
+                    </div>
+                </div>
+            `;
+            const triggerBtn = cuacaEl.querySelector('[data-trigger-perbarui]');
+            if (triggerBtn) triggerBtn.addEventListener('click', handlePerbaruiData);
+        }
+
+        const quakeMatch = findNearestQuakeForCity(city);
+        if (quakeMatch) {
+            const q = quakeMatch.quake;
+            const batasKm = Number(snapshot.batas_km || 500);
+            const inRange = quakeMatch.distanceKm <= batasKm;
+
+            gempaBadge.className = 'status-pill ' + (quakeMatch.directMatch ? 'status-seismic' : (inRange ? 'status-ok' : 'status-neutral'));
+            gempaBadge.innerHTML = `<span class="status-dot" aria-hidden="true"></span><span>${quakeMatch.directMatch ? 'Wilayah Terdekat' : (inRange ? 'Dalam Radius 500 km' : 'Di Luar Radius 500 km')}</span>`;
+            gempaWaktu.textContent = q.waktu || '-';
+
+            gempaEl.innerHTML = `
+                <div class="reading-hero">
+                    <div>
+                        <div class="reading-big metric-seismic">M ${escapeHtml(q.magnitudo)}</div>
+                        <div class="reading-sub">${escapeHtml(q.wilayah)}</div>
+                    </div>
+                    <span class="code-chip">${quakeMatch.distanceKm} km</span>
+                </div>
+                <dl class="detail-facts">
+                    <div class="fact-box">
+                        <dt>Waktu Kejadian</dt>
+                        <dd class="mono-val">${escapeHtml(q.waktu)}</dd>
+                    </div>
+                    <div class="fact-box">
+                        <dt>Status Radius</dt>
+                        <dd>${q.status === 'dalam_cakupan' ? 'Dalam radius pantauan' : 'Di luar radius pantauan'}</dd>
+                    </div>
+                    <div class="fact-box">
+                        <dt>Titik Episenter</dt>
+                        <dd class="mono-val">${formatCoord(q.latitude, q.longitude)}</dd>
+                    </div>
+                    <div class="fact-box">
+                        <dt>Keterangan Jarak</dt>
+                        <dd>${quakeMatch.directMatch ? 'Lokasi terdekat dari episenter' : 'Dihitung dari koordinat wilayah'}</dd>
+                    </div>
+                </dl>
+            `;
+        } else {
+            gempaBadge.className = 'status-pill status-neutral';
+            gempaBadge.innerHTML = '<span class="status-dot" aria-hidden="true"></span><span>Belum Ada Catatan</span>';
+            gempaWaktu.textContent = '-';
+            gempaEl.innerHTML = `
+                <div class="empty-inline">
+                    <p>Belum ada catatan gempa yang masuk saat ini.</p>
+                    <p>Tekan tombol Perbarui Data Terkini untuk menarik pembaruan catatan gempa terbaru.</p>
+                </div>
+            `;
+        }
+    }
+
+    function renderRingkasanTable() {
+        const tbody = document.getElementById('tbody-ringkasan');
+        if (!tbody) return;
+        const rows = getRingkasanList();
+
+        if (rows.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="7">Belum ada catatan kejadian gempa yang tersedia.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = rows.map((r) => {
+            const statusClass = r.status === 'dalam_cakupan' ? 'status-seismic' : 'status-neutral';
+            const statusText = r.status === 'dalam_cakupan' ? 'Dalam Radius' : 'Di Luar Radius';
+            const kotaCell = r.kota
+                ? `<strong>${escapeHtml(r.kota)}</strong><br><span class="mono-meta">${escapeHtml(r.provinsi || '')}</span>`
+                : '<span class="mono-meta">Di luar wilayah pantauan</span>';
+            const cuacaCell = r.suhu !== null
+                ? `<span class="mono-val">${r.suhu}&deg;C / ${r.hujan ?? 0} mm</span>`
+                : '<span class="mono-meta">Belum tersedia</span>';
+
+            return `
+                <tr>
+                    <td>
+                        <strong>${escapeHtml(r.wilayah)}</strong><br>
+                        <span class="mono-meta">${escapeHtml(r.waktu)} &middot; ${formatCoord(r.latitude, r.longitude)}</span>
+                    </td>
+                    <td><span class="code-chip">M ${escapeHtml(r.magnitudo)}</span></td>
+                    <td>${kotaCell}</td>
+                    <td class="mono-val">${r.jarak_km !== null ? `${r.jarak_km} km` : '-'}</td>
+                    <td>${cuacaCell}</td>
+                    <td><span class="status-pill ${statusClass}"><span class="status-dot" aria-hidden="true"></span><span>${statusText}</span></span></td>
+                    <td>
+                        <button type="button" class="btn btn-ghost btn-sm" data-focus-quake-lat="${r.latitude}" data-focus-quake-lon="${r.longitude}" data-focus-quake-city="${r.kota_id || ''}">
+                            Lihat di Peta
+                        </button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+
+        tbody.querySelectorAll('[data-focus-quake-lat]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const lat = Number(btn.getAttribute('data-focus-quake-lat'));
+                const lon = Number(btn.getAttribute('data-focus-quake-lon'));
+                const cityId = Number(btn.getAttribute('data-focus-quake-city'));
+                if (cityId) selectCity(cityId, false);
+                if (mapInstance && window.L) {
+                    mapInstance.setView([lat, lon], 7);
+                }
+                document.getElementById('peta-wilayah')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        });
+    }
+
+    function buildCompareCardHtml(city, labelRole) {
+        if (!city) {
+            return `<div class="panel-body"><p class="section-desc">Pilih wilayah untuk melihat perbandingan.</p></div>`;
+        }
+        const nearest = findNearestQuakeForCity(city);
+        const cuacaHtml = city.cuaca
+            ? `<div class="fact-box"><dt>Suhu Terkini</dt><dd class="mono-val">${city.cuaca.suhu}&deg;C</dd></div>
+               <div class="fact-box"><dt>Curah Hujan</dt><dd class="mono-val">${city.cuaca.hujan} mm</dd></div>`
+            : `<div class="fact-box"><dt>Suhu Terkini</dt><dd class="mono-meta">Belum tersedia</dd></div>
+               <div class="fact-box"><dt>Curah Hujan</dt><dd class="mono-meta">Belum tersedia</dd></div>`;
+
+        const quakeHtml = nearest
+            ? `<div class="fact-box"><dt>Gempa Terdekat</dt><dd class="mono-val">M ${nearest.quake.magnitudo} (${nearest.distanceKm} km)</dd></div>
+               <div class="fact-box"><dt>Lokasi Episenter</dt><dd>${escapeHtml(nearest.quake.wilayah)}</dd></div>`
+            : `<div class="fact-box"><dt>Gempa Terdekat</dt><dd class="mono-meta">Belum ada catatan</dd></div>
+               <div class="fact-box"><dt>Lokasi Episenter</dt><dd class="mono-meta">-</dd></div>`;
+
+        return `
+            <div class="panel-header">
+                <span class="panel-kicker">${escapeHtml(labelRole)} &middot; ${escapeHtml(city.provinsi)}</span>
+                <span class="code-chip">Kode ${escapeHtml(city.kode)}</span>
+            </div>
+            <div class="panel-body">
+                <h3 class="detail-name">${escapeHtml(city.nama)}</h3>
+                <dl class="detail-facts">
+                    <div class="fact-box">
+                        <dt>Koordinat Wilayah</dt>
+                        <dd class="mono-val">${formatCoord(city.latitude, city.longitude)}</dd>
+                    </div>
+                    <div class="fact-box">
+                        <dt>Pengamatan Cuaca</dt>
+                        <dd class="mono-val">${(city.riwayat_cuaca || []).length} laporan</dd>
+                    </div>
+                    ${cuacaHtml}
+                    ${quakeHtml}
+                </dl>
+            </div>
+        `;
+    }
+
+    function renderComparator() {
+        const cardA = document.getElementById('kartu-komparasi-a');
+        const cardB = document.getElementById('kartu-komparasi-b');
+        const deltaEl = document.getElementById('matriks-selisih');
+        const cityA = findCityById(state.compAId);
+        const cityB = findCityById(state.compBId);
+
+        if (cardA) cardA.innerHTML = buildCompareCardHtml(cityA, 'Wilayah A');
+        if (cardB) cardB.innerHTML = buildCompareCardHtml(cityB, 'Wilayah B');
+
+        if (!deltaEl || !cityA || !cityB) return;
+
+        const jarakAB = (cityA.latitude !== null && cityB.latitude !== null)
+            ? `${haversineKm(cityA.latitude, cityA.longitude, cityB.latitude, cityB.longitude).toFixed(1)} km`
+            : 'Koordinat belum lengkap';
+
+        const suhuA = cityA.cuaca ? Number(cityA.cuaca.suhu) : null;
+        const suhuB = cityB.cuaca ? Number(cityB.cuaca.suhu) : null;
+        let suhuTitle = 'Data belum lengkap';
+        let suhuPctA = 50;
+        if (suhuA !== null && suhuB !== null) {
+            const diff = Math.abs(suhuA - suhuB).toFixed(1);
+            suhuTitle = suhuA === suhuB ? 'Suhu sama' : `Selisih ${diff}°C`;
+            const total = Math.max(1, suhuA + suhuB);
+            suhuPctA = Math.round((suhuA / total) * 100);
+        }
+
+        const hujanA = cityA.cuaca ? Number(cityA.cuaca.hujan) : null;
+        const hujanB = cityB.cuaca ? Number(cityB.cuaca.hujan) : null;
+        let hujanTitle = 'Data belum lengkap';
+        let hujanPctA = 50;
+        if (hujanA !== null && hujanB !== null) {
+            const diff = Math.abs(hujanA - hujanB).toFixed(1);
+            hujanTitle = hujanA === hujanB ? 'Curah hujan sama' : `Selisih ${diff} mm`;
+            const total = hujanA + hujanB;
+            hujanPctA = total > 0 ? Math.round((hujanA / total) * 100) : 50;
+        }
+
+        const qA = findNearestQuakeForCity(cityA);
+        const qB = findNearestQuakeForCity(cityB);
+        let qTitle = 'Belum ada catatan';
+        let qPctA = 50;
+        if (qA && qB) {
+            const diff = Math.abs(qA.distanceKm - qB.distanceKm).toFixed(1);
+            qTitle = qA.distanceKm < qB.distanceKm ? `A lebih dekat (${diff} km)` : `B lebih dekat (${diff} km)`;
+            const total = Math.max(1, qA.distanceKm + qB.distanceKm);
+            qPctA = Math.round((qA.distanceKm / total) * 100);
+        }
+
+        deltaEl.innerHTML = `
+            <div class="delta-card">
+                <div class="delta-head"><span class="delta-title">Jarak Antar Wilayah</span><span class="delta-highlight">${escapeHtml(jarakAB)}</span></div>
+                <div class="delta-values"><span>${escapeHtml(cityA.kode)}</span><span>${escapeHtml(cityB.kode)}</span></div>
+            </div>
+            <div class="delta-card">
+                <div class="delta-head"><span class="delta-title">Perbandingan Suhu</span><span class="delta-highlight">${escapeHtml(suhuTitle)}</span></div>
+                <div class="delta-bar"><span class="delta-bar-a" style="width:${suhuPctA}%"></span><span class="delta-bar-b" style="width:${100 - suhuPctA}%"></span></div>
+                <div class="delta-values"><span>${suhuA !== null ? `${suhuA}°C` : 'Kosong'}</span><span>${suhuB !== null ? `${suhuB}°C` : 'Kosong'}</span></div>
+            </div>
+            <div class="delta-card">
+                <div class="delta-head"><span class="delta-title">Curah Hujan</span><span class="delta-highlight">${escapeHtml(hujanTitle)}</span></div>
+                <div class="delta-bar"><span class="delta-bar-a" style="width:${hujanPctA}%"></span><span class="delta-bar-b" style="width:${100 - hujanPctA}%"></span></div>
+                <div class="delta-values"><span>${hujanA !== null ? `${hujanA} mm` : 'Kosong'}</span><span>${hujanB !== null ? `${hujanB} mm` : 'Kosong'}</span></div>
+            </div>
+            <div class="delta-card">
+                <div class="delta-head"><span class="delta-title">Jarak ke Gempa Terdekat</span><span class="delta-highlight">${escapeHtml(qTitle)}</span></div>
+                <div class="delta-bar"><span class="delta-bar-a" style="width:${qPctA}%"></span><span class="delta-bar-b" style="width:${100 - qPctA}%"></span></div>
+                <div class="delta-values"><span>${qA ? `${qA.distanceKm} km` : '-'}</span><span>${qB ? `${qB.distanceKm} km` : '-'}</span></div>
+            </div>
+        `;
+    }
+
+    function getFilteredCatalog() {
+        const q = state.searchQuery.trim().toLowerCase();
+        return getKotaList().filter((k) => {
+            if (state.provFilter !== 'ALL' && k.provinsi !== state.provFilter) {
+                return false;
+            }
+            if (state.dataFilter === 'weather' && !k.cuaca) return false;
+            if (state.dataFilter === 'quake' && (!k.gempa || k.gempa.length === 0)) return false;
+            if (state.dataFilter === 'no_weather' && k.cuaca) return false;
+
+            if (q !== '') {
+                const hay = `${k.kode} ${k.nama} ${k.provinsi}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+    }
+
+    function renderCatalog() {
+        const allFiltered = getFilteredCatalog();
+        const totalAll = getKotaList().length;
+        const perPage = state.viewMode === 'table' ? 15 : 12;
+        const totalPages = Math.max(1, Math.ceil(allFiltered.length / perPage));
+        if (state.page > totalPages) state.page = totalPages;
+
+        const start = (state.page - 1) * perPage;
+        const pageItems = allFiltered.slice(start, start + perPage);
+
+        const countEl = document.getElementById('jumlah-hasil-katalog');
+        const totalEl = document.getElementById('total-hasil-katalog');
+        if (countEl) countEl.textContent = String(allFiltered.length);
+        if (totalEl) totalEl.textContent = String(totalAll);
+
+        const gridWrap = document.getElementById('wadah-kartu-katalog');
+        const tableWrap = document.getElementById('wadah-tabel-katalog');
+        const tbody = document.getElementById('tbody-katalog');
+        const emptyBox = document.getElementById('katalog-kosong');
+        const pager = document.getElementById('nav-halaman-katalog');
+        const pageInfo = document.getElementById('info-halaman-katalog');
+        const btnPrev = document.getElementById('btn-hal-sebelumnya');
+        const btnNext = document.getElementById('btn-hal-berikutnya');
+
+        if (allFiltered.length === 0) {
+            if (gridWrap) gridWrap.hidden = true;
+            if (tableWrap) tableWrap.hidden = true;
+            if (emptyBox) emptyBox.hidden = false;
+            if (pager) pager.hidden = true;
+            return;
+        }
+
+        if (emptyBox) emptyBox.hidden = true;
+        if (pager) pager.hidden = false;
+        if (pageInfo) {
+            pageInfo.textContent = `Halaman ${state.page} dari ${totalPages} (${start + 1}-${start + pageItems.length} dari ${allFiltered.length})`;
+        }
+        if (btnPrev) btnPrev.disabled = state.page <= 1;
+        if (btnNext) btnNext.disabled = state.page >= totalPages;
+
+        if (state.viewMode === 'card') {
+            if (gridWrap) gridWrap.hidden = false;
+            if (tableWrap) tableWrap.hidden = true;
+
+            gridWrap.innerHTML = pageItems.map((k) => {
+                const isSelected = Number(k.id) === Number(state.selectedCityId);
+                const weatherPill = k.cuaca
+                    ? `<span class="status-pill status-ok"><span class="status-dot" aria-hidden="true"></span><span>${k.cuaca.suhu}&deg;C &middot; ${k.cuaca.hujan} mm</span></span>`
+                    : `<span class="status-pill status-neutral">Belum ada info cuaca</span>`;
+                const quakePill = k.gempa && k.gempa.length > 0
+                    ? `<span class="status-pill status-seismic">Gempa M ${k.gempa[0].magnitudo} (${k.gempa[0].jarak_km} km)</span>`
+                    : '';
+
+                return `
+                    <article class="city-card${isSelected ? ' is-selected' : ''}">
+                        <div>
+                            <div class="city-card-top">
+                                <span class="code-chip">${escapeHtml(k.kode)}</span>
+                                <span class="mono-meta">${escapeHtml(k.provinsi)}</span>
+                            </div>
+                            <h3 class="city-card-name">${escapeHtml(k.nama)}</h3>
+                            <div class="city-card-meta">
+                                <span class="mono-meta">${formatCoord(k.latitude, k.longitude)}</span>
+                            </div>
+                            <div class="city-card-meta" style="margin-top:0.6rem">
+                                ${weatherPill}
+                                ${quakePill}
+                            </div>
+                        </div>
+                        <div class="city-card-actions">
+                            <button type="button" class="btn btn-secondary btn-sm" data-select-city="${k.id}">Pantau</button>
+                            <button type="button" class="btn btn-ghost btn-sm" data-compare-city="${k.id}">Bandingkan</button>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        } else {
+            if (gridWrap) gridWrap.hidden = true;
+            if (tableWrap) tableWrap.hidden = false;
+
+            tbody.innerHTML = pageItems.map((k) => {
+                const weatherText = k.cuaca ? `${k.cuaca.suhu}&deg;C / ${k.cuaca.hujan} mm` : 'Belum tersedia';
+                const quakeText = k.gempa && k.gempa.length > 0
+                    ? `M ${k.gempa[0].magnitudo} (${k.gempa[0].jarak_km} km)`
+                    : '-';
+
+                return `
+                    <tr>
+                        <td class="mono-val">${escapeHtml(k.kode)}</td>
+                        <td><strong>${escapeHtml(k.nama)}</strong></td>
+                        <td>${escapeHtml(k.provinsi)}</td>
+                        <td class="mono-val">${formatCoord(k.latitude, k.longitude)}</td>
+                        <td class="mono-val">${weatherText}</td>
+                        <td class="mono-val">${quakeText}</td>
+                        <td>
+                            <div style="display:flex;gap:0.4rem;flex-wrap:wrap">
+                                <button type="button" class="btn btn-secondary btn-sm" data-select-city="${k.id}">Pantau</button>
+                                <button type="button" class="btn btn-ghost btn-sm" data-compare-city="${k.id}">Bandingkan</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        document.querySelectorAll('[data-select-city]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                selectCity(Number(btn.getAttribute('data-select-city')), true);
+            });
+        });
+
+        document.querySelectorAll('[data-compare-city]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const id = Number(btn.getAttribute('data-compare-city'));
+                state.compBId = id;
+                const selB = document.getElementById('pilih-komparasi-b');
+                if (selB) selB.value = String(id);
+                renderComparator();
+                document.getElementById('komparasi-wilayah')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        });
+    }
+
+    function selectCity(id, shouldScroll) {
+        const city = findCityById(id);
+        if (!city) return;
+        state.selectedCityId = city.id;
+        renderSelectedInspector();
+        renderMapData();
+        renderCatalog();
+
+        if (mapInstance && window.L && city.latitude !== null && city.longitude !== null) {
+            mapInstance.setView([city.latitude, city.longitude], Math.max(mapInstance.getZoom(), 8));
+        }
+        if (shouldScroll) {
+            document.getElementById('pantauan-terpadu')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    }
+
+    function renderAll() {
+        pickInitialIds();
+        renderStats();
+        populateCitySelects();
+        renderSelectedInspector();
+        renderRingkasanTable();
+        renderComparator();
+        renderCatalog();
+        renderMapData();
+    }
+
+    async function handlePerbaruiData() {
+        const btn = document.getElementById('btn-perbarui-data');
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Memperbarui...';
+        }
+        showFeedback('loading', 'Mengambil pembaruan data cuaca dan gempa terkini...');
+        try {
+            const res = await fetch(apiUrl('/panel/perbarui'), {
+                method: 'POST',
+                headers: { Accept: 'application/json' },
+            });
+            const data = await res.json();
+            if (data.snapshot) snapshot = data.snapshot;
+            renderAll();
+            showFeedback(data.status === 'ok' ? 'ok' : 'warning', data.message || 'Data berhasil diperbarui.');
+        } catch (err) {
+            showFeedback('error', 'Pembaruan gagal dijalankan. Periksa koneksi jaringan lalu coba kembali.');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'Perbarui Data Terkini';
+            }
+        }
+    }
+
+    async function handleHapusKotaAktif() {
+        const city = findCityById(state.selectedCityId);
+        if (!city) return;
+        const confirmed = window.confirm(`Hapus wilayah ${city.nama} (${city.kode})?`);
+        if (!confirmed) return;
+
+        showFeedback('loading', `Menghapus ${city.nama}...`);
+        try {
+            const res = await fetch(apiUrl(`/panel/kota/${city.id}`), {
+                method: 'DELETE',
+                headers: { Accept: 'application/json' },
+            });
+            const data = await res.json();
+            if (!res.ok || data.status === 'error') {
+                throw new Error(data.message || 'Gagal menghapus wilayah.');
+            }
+            if (data.snapshot) snapshot = data.snapshot;
+            state.selectedCityId = null;
+            renderAll();
+            showFeedback('ok', data.message || 'Data wilayah telah dihapus.');
+        } catch (err) {
+            showFeedback('error', err.message || 'Gagal menghapus wilayah.');
+        }
+    }
+
+    function clearModalErrors() {
+        const errBox = document.getElementById('error-modal-umum');
+        if (errBox) {
+            errBox.hidden = true;
+            errBox.textContent = '';
+        }
+        ['kode', 'nama', 'provinsi', 'latitude', 'longitude'].forEach((field) => {
+            const el = document.getElementById('err-' + field);
+            if (el) el.textContent = '';
+        });
+    }
+
+    function openModal() {
+        const modal = document.getElementById('modal-tambah-kota');
+        if (!modal) return;
+        state.lastFocusBeforeModal = document.activeElement;
+        clearModalErrors();
+        modal.hidden = false;
+        document.getElementById('input-kode')?.focus();
+    }
+
+    function closeModal() {
+        const modal = document.getElementById('modal-tambah-kota');
+        if (!modal || modal.hidden) return;
+        modal.hidden = true;
+        if (state.lastFocusBeforeModal && typeof state.lastFocusBeforeModal.focus === 'function') {
+            state.lastFocusBeforeModal.focus();
+        }
+    }
+
+    async function handleTambahKota(event) {
+        event.preventDefault();
+        clearModalErrors();
+
+        const payload = {
+            kode: document.getElementById('input-kode').value.trim(),
+            nama: document.getElementById('input-nama').value.trim(),
+            provinsi: document.getElementById('input-provinsi').value,
+            latitude: document.getElementById('input-lat').value.trim(),
+            longitude: document.getElementById('input-lon').value.trim(),
+        };
+
+        const btn = document.getElementById('btn-simpan-kota');
+        btn.disabled = true;
+        btn.textContent = 'Menyimpan...';
+
+        try {
+            const res = await fetch(apiUrl('/panel/kota'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+
+            if (!res.ok || data.status === 'error') {
+                const errBox = document.getElementById('error-modal-umum');
+                if (errBox) {
+                    errBox.hidden = false;
+                    errBox.textContent = data.message || 'Gagal menyimpan data wilayah.';
+                }
+                if (data.errors) {
+                    Object.entries(data.errors).forEach(([k, v]) => {
+                        const fieldErr = document.getElementById('err-' + k);
+                        if (fieldErr) fieldErr.textContent = v;
+                    });
+                }
+                return;
+            }
+
+            if (data.snapshot) snapshot = data.snapshot;
+            if (data.kota && data.kota.id) {
+                state.selectedCityId = Number(data.kota.id);
+            }
+            document.getElementById('form-tambah-kota').reset();
+            closeModal();
+            renderAll();
+            showFeedback('ok', data.message || 'Wilayah baru berhasil ditambahkan.');
+        } catch (err) {
+            const errBox = document.getElementById('error-modal-umum');
+            if (errBox) {
+                errBox.hidden = false;
+                errBox.textContent = 'Gagal menyimpan data wilayah. Coba lagi beberapa saat.';
+            }
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Simpan Wilayah';
+        }
+    }
+
+    function syncSearchInputs(value) {
+        state.searchQuery = value;
+        state.page = 1;
+        ['cari-global', 'cari-mobile', 'filter-katalog'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el && el.value !== value) el.value = value;
+        });
+        renderCatalog();
+    }
+
+    function bindEvents() {
+        document.getElementById('btn-tema')?.addEventListener('click', toggleTheme);
+        document.getElementById('btn-buka-modal')?.addEventListener('click', openModal);
+        document.getElementById('btn-tutup-modal')?.addEventListener('click', closeModal);
+        document.getElementById('btn-batal-modal')?.addEventListener('click', closeModal);
+        document.getElementById('form-tambah-kota')?.addEventListener('submit', handleTambahKota);
+
+        const modal = document.getElementById('modal-tambah-kota');
+        modal?.addEventListener('click', (e) => {
+            if (e.target === modal) closeModal();
+        });
+
+        const menuBtn = document.getElementById('btn-menu-mobile');
+        const mobileDrawer = document.getElementById('panel-nav-mobile');
+        menuBtn?.addEventListener('click', () => {
+            const willOpen = mobileDrawer.hidden;
+            mobileDrawer.hidden = !willOpen;
+            menuBtn.setAttribute('aria-expanded', String(willOpen));
+        });
+        mobileDrawer?.querySelectorAll('a').forEach((link) => {
+            link.addEventListener('click', () => {
+                mobileDrawer.hidden = true;
+                menuBtn?.setAttribute('aria-expanded', 'false');
+            });
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeModal();
+                if (mobileDrawer && !mobileDrawer.hidden) {
+                    mobileDrawer.hidden = true;
+                    menuBtn?.setAttribute('aria-expanded', 'false');
+                }
+            }
+        });
+
+        document.getElementById('btn-perbarui-data')?.addEventListener('click', handlePerbaruiData);
+        document.getElementById('btn-hapus-kota-aktif')?.addEventListener('click', handleHapusKotaAktif);
+
+        ['cari-global', 'cari-mobile', 'filter-katalog'].forEach((id) => {
+            document.getElementById(id)?.addEventListener('input', (e) => {
+                syncSearchInputs(e.target.value);
+            });
+        });
+
+        document.querySelectorAll('[data-prov-filter]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.provFilter = btn.getAttribute('data-prov-filter') || 'ALL';
+                state.page = 1;
+                document.querySelectorAll('[data-prov-filter]').forEach((b) => {
+                    const active = b === btn;
+                    b.classList.toggle('chip-active', active);
+                    b.setAttribute('aria-pressed', String(active));
+                });
+                renderMapData();
+                fitMapToFilter();
+                renderCatalog();
+            });
+        });
+
+        document.getElementById('cek-radius-cakupan')?.addEventListener('change', (e) => {
+            state.showOverlay = e.target.checked;
+            renderMapData();
+        });
+
+        document.getElementById('btn-zoom-in')?.addEventListener('click', () => {
+            if (usingSvgFallback) {
+                svgZoom = Math.min(3, svgZoom + 0.35);
+                renderSvgFallbackMap();
+            } else if (mapInstance) {
+                mapInstance.zoomIn();
+            }
+        });
+
+        document.getElementById('btn-zoom-out')?.addEventListener('click', () => {
+            if (usingSvgFallback) {
+                svgZoom = Math.max(1, svgZoom - 0.35);
+                renderSvgFallbackMap();
+            } else if (mapInstance) {
+                mapInstance.zoomOut();
+            }
+        });
+
+        document.getElementById('btn-reset-peta')?.addEventListener('click', () => {
+            if (usingSvgFallback) {
+                svgZoom = 1;
+                renderSvgFallbackMap();
+            } else if (mapInstance) {
+                mapInstance.setView([2.05, 98.45], 6);
+            }
+        });
+
+        document.getElementById('pilih-kota-detail')?.addEventListener('change', (e) => {
+            selectCity(Number(e.target.value), false);
+        });
+
+        document.getElementById('btn-set-komparasi-a')?.addEventListener('click', () => {
+            if (!state.selectedCityId) return;
+            state.compAId = state.selectedCityId;
+            document.getElementById('pilih-komparasi-a').value = String(state.compAId);
+            renderComparator();
+            document.getElementById('komparasi-wilayah')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+
+        document.getElementById('btn-set-komparasi-b')?.addEventListener('click', () => {
+            if (!state.selectedCityId) return;
+            state.compBId = state.selectedCityId;
+            document.getElementById('pilih-komparasi-b').value = String(state.compBId);
+            renderComparator();
+            document.getElementById('komparasi-wilayah')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+
+        document.getElementById('pilih-komparasi-a')?.addEventListener('change', (e) => {
+            state.compAId = Number(e.target.value);
+            renderComparator();
+        });
+
+        document.getElementById('pilih-komparasi-b')?.addEventListener('change', (e) => {
+            state.compBId = Number(e.target.value);
+            renderComparator();
+        });
+
+        document.getElementById('btn-tukar-komparasi')?.addEventListener('click', () => {
+            const temp = state.compAId;
+            state.compAId = state.compBId;
+            state.compBId = temp;
+            document.getElementById('pilih-komparasi-a').value = String(state.compAId);
+            document.getElementById('pilih-komparasi-b').value = String(state.compBId);
+            renderComparator();
+        });
+
+        document.getElementById('filter-status-data')?.addEventListener('change', (e) => {
+            state.dataFilter = e.target.value;
+            state.page = 1;
+            renderCatalog();
+        });
+
+        document.getElementById('btn-view-kartu')?.addEventListener('click', () => {
+            state.viewMode = 'card';
+            state.page = 1;
+            document.getElementById('btn-view-kartu').classList.add('chip-active');
+            document.getElementById('btn-view-kartu').setAttribute('aria-pressed', 'true');
+            document.getElementById('btn-view-tabel').classList.remove('chip-active');
+            document.getElementById('btn-view-tabel').setAttribute('aria-pressed', 'false');
+            renderCatalog();
+        });
+
+        document.getElementById('btn-view-tabel')?.addEventListener('click', () => {
+            state.viewMode = 'table';
+            state.page = 1;
+            document.getElementById('btn-view-tabel').classList.add('chip-active');
+            document.getElementById('btn-view-tabel').setAttribute('aria-pressed', 'true');
+            document.getElementById('btn-view-kartu').classList.remove('chip-active');
+            document.getElementById('btn-view-kartu').setAttribute('aria-pressed', 'false');
+            renderCatalog();
+        });
+
+        document.getElementById('btn-reset-filter')?.addEventListener('click', () => {
+            state.provFilter = 'ALL';
+            state.dataFilter = 'all';
+            document.getElementById('filter-status-data').value = 'all';
+            document.querySelectorAll('[data-prov-filter]').forEach((b) => {
+                const isAll = b.getAttribute('data-prov-filter') === 'ALL';
+                b.classList.toggle('chip-active', isAll);
+                b.setAttribute('aria-pressed', String(isAll));
+            });
+            syncSearchInputs('');
+            renderMapData();
+            fitMapToFilter();
+        });
+
+        document.getElementById('btn-hal-sebelumnya')?.addEventListener('click', () => {
+            if (state.page > 1) {
+                state.page--;
+                renderCatalog();
+            }
+        });
+
+        document.getElementById('btn-hal-berikutnya')?.addEventListener('click', () => {
+            state.page++;
+            renderCatalog();
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        syncThemeButton();
+        bindEvents();
+        renderAll();
+        initMap();
+    });
+})();
