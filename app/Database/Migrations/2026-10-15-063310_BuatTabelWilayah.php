@@ -20,7 +20,7 @@ class BuatTabelWilayah extends Migration
         ]);
         $this->forge->addKey('id', true);
         $this->forge->addUniqueKey('kode');
-        $this->forge->createTable('kota');
+        $this->forge->createTable('kota', true);
 
         // Tabel cuaca_kota: kiriman dari App B
         $this->forge->addField([
@@ -32,7 +32,7 @@ class BuatTabelWilayah extends Migration
             'created_at' => ['type' => 'DATETIME', 'null' => true],
         ]);
         $this->forge->addKey('id', true);
-        $this->forge->createTable('cuaca_kota');
+        $this->forge->createTable('cuaca_kota', true);
 
         // Tabel gempa_terdekat: kiriman dari App A + hasil pencocokan kota terdekat
         $this->forge->addField([
@@ -50,13 +50,13 @@ class BuatTabelWilayah extends Migration
         ]);
         $this->forge->addKey('id', true);
         $this->forge->addUniqueKey('gempa_id');
-        $this->forge->createTable('gempa_terdekat');
+        $this->forge->createTable('gempa_terdekat', true);
     }
 
     public function down()
     {
-        $this->forge->dropTable('gempa_terdekat');
-        $this->forge->dropTable('cuaca_kota');
-        $this->forge->dropTable('kota');
+        $this->forge->dropTable('gempa_terdekat', true);
+        $this->forge->dropTable('cuaca_kota', true);
+        $this->forge->dropTable('kota', true);
     }
 }
