@@ -28,7 +28,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></noscript>
-    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=4') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=5') ?>">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 </head>
 <body>
@@ -74,10 +74,10 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                     <svg id="ikon-tema-terang" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" hidden>
                         <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"></path>
                     </svg>
-                    <span id="label-tema">Terang</span>
+                    <span id="label-tema" class="theme-label">Terang</span>
                 </button>
 
-                <button type="button" id="btn-buka-modal" class="btn btn-primary">
+                <button type="button" id="btn-buka-modal" class="btn btn-primary header-add-btn">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                         <line x1="12" y1="5" x2="12" y2="19"></line>
                         <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -108,6 +108,13 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                     <a href="#komparasi-wilayah">Komparasi</a>
                     <a href="#katalog-wilayah">Katalog Daerah</a>
                 </nav>
+                <button type="button" id="btn-buka-modal-mobile" class="btn btn-primary mobile-add-btn">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                    <span>Tambah Wilayah Baru</span>
+                </button>
             </div>
         </div>
     </header>
@@ -524,6 +531,6 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <script>
         window.WILAYAH_BASE_URL = <?= json_encode(rtrim(base_url('/'), '/')) ?>;
     </script>
-    <script src="<?= base_url('assets/js/wilayah.js?v=3') ?>" defer></script>
+    <script src="<?= base_url('assets/js/wilayah.js?v=4') ?>" defer></script>
 </body>
 </html>

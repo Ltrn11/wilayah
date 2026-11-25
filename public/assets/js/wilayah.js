@@ -1143,6 +1143,13 @@
     function bindEvents() {
         document.getElementById('btn-tema')?.addEventListener('click', toggleTheme);
         document.getElementById('btn-buka-modal')?.addEventListener('click', openModal);
+        document.getElementById('btn-buka-modal-mobile')?.addEventListener('click', () => {
+            const drawer = document.getElementById('panel-nav-mobile');
+            const mBtn = document.getElementById('btn-menu-mobile');
+            if (drawer) drawer.hidden = true;
+            mBtn?.setAttribute('aria-expanded', 'false');
+            openModal();
+        });
         document.getElementById('btn-tutup-modal')?.addEventListener('click', closeModal);
         document.getElementById('btn-batal-modal')?.addEventListener('click', closeModal);
         document.getElementById('form-tambah-kota')?.addEventListener('submit', handleTambahKota);
