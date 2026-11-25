@@ -157,7 +157,7 @@ code {
 .site-header {
     position: sticky;
     top: 0;
-    z-index: 40;
+    z-index: 1100;
     background: var(--bg-header);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
@@ -778,6 +778,8 @@ code {
 
 .map-stage {
     position: relative;
+    z-index: 1;
+    isolation: isolate;
     height: 330px;
     background: var(--bg-inset);
 }
@@ -1407,7 +1409,7 @@ code {
 .modal-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 80;
+    z-index: 2000;
     background: rgba(6, 14, 32, 0.75);
     display: flex;
     align-items: center;
@@ -1472,6 +1474,31 @@ code {
     margin: 0.65rem 0.85rem !important;
     font-family: "Inter", sans-serif;
     font-size: 0.82rem;
+}
+
+.map-distance-badge {
+    background: var(--bg-surface) !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--seismic-border) !important;
+    border-radius: 6px !important;
+    padding: 0.2rem 0.5rem !important;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.72rem;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: var(--shadow-overlay);
+}
+
+.map-radius-tag {
+    background: var(--bg-surface) !important;
+    color: var(--accent-text) !important;
+    border: 1px solid var(--border-control) !important;
+    border-radius: 4px !important;
+    padding: 0.1rem 0.35rem !important;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.68rem;
+    font-weight: 600;
+    white-space: nowrap;
 }
 
 @media (min-width: 640px) {

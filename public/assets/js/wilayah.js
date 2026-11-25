@@ -255,15 +255,58 @@
 
         if (state.showOverlay && selected && selected.latitude !== null && selected.longitude !== null) {
             const batasKm = Number(snapshot.batas_km || 500);
-            window.L.circle([selected.latitude, selected.longitude], {
-                radius: batasKm * 1000,
-                color: colors.city,
-                weight: 1.5,
-                dashArray: '6 6',
-                fillColor: colors.city,
-                fillOpacity: 0.05,
-                interactive: false,
-            }).addTo(overlayLayer);
+            const rings = [
+                { km: 50, dash: '3 5', weight: 1.5, fillOpacity: 0.04 },
+                { km: 200, dash: '5 6', weight: 1.5, fillOpacity: 0.03 },
+                { km: batasKm, dash: '8 6', weight: 2, fillOpacity: 0.07 },
+            ];
+
+            rings.forEach((ring) => {
+                window.L.circle([selected.latitude, selected.longitude], {
+                    radius: ring.km * 1000,
+                    color: colors.city,
+                    weight: ring.weight,
+                    dashArray: ring.dash,
+                    fillColor: colors.city,
+                    fillOpacity: ring.fillOpacity,
+                    interactive: false,
+                }).addTo(overlayLayer);
+
+                const northLat = selected.latitude + (ring.km / 111.32);
+                window.L.marker([northLat, selected.longitude], {
+                    interactive: false,
+                    icon: window.L.divIcon({
+                        className: '',
+                        html: `<span class="map-radius-tag">${ring.km} km</span>`,
+                        iconSize: null,
+                    }),
+                }).addTo(overlayLayer);
+            });
+
+            const nearestMatch = findNearestQuakeForCity(selected);
+            if (nearestMatch && nearestMatch.quake) {
+                const q = nearestMatch.quake;
+                window.L.polyline(
+                    [[selected.latitude, selected.longitude], [q.latitude, q.longitude]],
+                    {
+                        color: colors.quake,
+                        weight: 2.5,
+                        dashArray: '6 5',
+                        interactive: false,
+                    }
+                ).addTo(overlayLayer);
+
+                const midLat = (selected.latitude + q.latitude) / 2;
+                const midLon = (selected.longitude + q.longitude) / 2;
+                window.L.marker([midLat, midLon], {
+                    interactive: false,
+                    icon: window.L.divIcon({
+                        className: '',
+                        html: `<span class="map-distance-badge">${nearestMatch.distanceKm} km &middot; M ${escapeHtml(q.magnitudo)}</span>`,
+                        iconSize: null,
+                    }),
+                }).addTo(overlayLayer);
+            }
         }
 
         cities.forEach((k) => {
@@ -1160,6 +1203,22 @@
         document.getElementById('cek-radius-cakupan')?.addEventListener('change', (e) => {
             state.showOverlay = e.target.checked;
             renderMapData();
+
+            if (state.showOverlay && mapInstance && window.L) {
+                const selected = findCityById(state.selectedCityId);
+                if (selected && selected.latitude !== null && selected.longitude !== null) {
+                    const points = [[selected.latitude, selected.longitude]];
+                    const nearest = findNearestQuakeForCity(selected);
+                    if (nearest && nearest.quake && nearest.distanceKm <= 800) {
+                        points.push([nearest.quake.latitude, nearest.quake.longitude]);
+                    }
+                    if (points.length > 1) {
+                        mapInstance.fitBounds(window.L.latLngBounds(points), { padding: [70, 70], maxZoom: 8 });
+                    } else {
+                        mapInstance.setView([selected.latitude, selected.longitude], 7);
+                    }
+                }
+            }
         });
 
         document.getElementById('btn-layer-peta')?.addEventListener('click', () => {
