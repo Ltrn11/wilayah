@@ -28,7 +28,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></noscript>
-    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=2') ?>">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 </head>
 <body>
@@ -214,6 +214,10 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                             <span class="legend-item"><span class="legend-swatch swatch-city" aria-hidden="true"></span>Wilayah</span>
                             <span class="legend-item"><span class="legend-swatch swatch-weather" aria-hidden="true"></span>Ada Info Cuaca</span>
                             <span class="legend-item"><span class="legend-swatch swatch-quake" aria-hidden="true"></span>Titik Gempa</span>
+                            <div class="view-switch" role="group" aria-label="Jenis lapisan peta">
+                                <button type="button" id="btn-layer-peta" class="chip chip-active" aria-pressed="true">Peta</button>
+                                <button type="button" id="btn-layer-satelit" class="chip" aria-pressed="false">Satelit</button>
+                            </div>
                             <label class="toggle-inline" for="cek-radius-cakupan">
                                 <input id="cek-radius-cakupan" type="checkbox" checked>
                                 <span>Tampilkan Radius &amp; Garis Jarak</span>
@@ -520,6 +524,6 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <script>
         window.WILAYAH_BASE_URL = <?= json_encode(rtrim(base_url('/'), '/')) ?>;
     </script>
-    <script src="<?= base_url('assets/js/wilayah.js') ?>" defer></script>
+    <script src="<?= base_url('assets/js/wilayah.js?v=2') ?>" defer></script>
 </body>
 </html>

@@ -13,6 +13,7 @@
         searchQuery: '',
         dataFilter: 'all',
         viewMode: 'card',
+        mapStyle: 'map',
         page: 1,
         showOverlay: true,
         lastFocusBeforeModal: null,
@@ -20,6 +21,7 @@
 
     let mapInstance = null;
     let tileLayer = null;
+    let labelLayer = null;
     let cityLayer = null;
     let quakeLayer = null;
     let overlayLayer = null;
@@ -110,7 +112,6 @@
                 weather: '#065f46',
                 quake: '#b45309',
                 selected: '#0f172a',
-                tile: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
                 svgBg: '#e2e8f0',
                 svgGrid: '#94a3b8',
                 svgText: '#334155',
@@ -121,7 +122,6 @@
             weather: '#34d399',
             quake: '#ffc174',
             selected: '#ffffff',
-            tile: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
             svgBg: '#060e20',
             svgGrid: '#25324c',
             svgText: '#9aa8b8',
@@ -158,14 +158,44 @@
 
     function updateMapTheme() {
         if (!mapInstance || !window.L) return;
-        const colors = getThemeColors();
+        const theme = document.documentElement.getAttribute('data-theme') || 'dark';
+
         if (tileLayer) {
             mapInstance.removeLayer(tileLayer);
+            tileLayer = null;
         }
-        tileLayer = window.L.tileLayer(colors.tile, {
-            maxZoom: 18,
-            attribution: '&copy; OpenStreetMap &copy; CARTO',
-        }).addTo(mapInstance);
+        if (labelLayer) {
+            mapInstance.removeLayer(labelLayer);
+            labelLayer = null;
+        }
+
+        if (state.mapStyle === 'satellite') {
+            tileLayer = window.L.tileLayer(
+                'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                { maxZoom: 18, attribution: 'Tiles &copy; Esri' }
+            ).addTo(mapInstance);
+            labelLayer = window.L.tileLayer(
+                'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+                { maxZoom: 16, opacity: 0.9 }
+            ).addTo(mapInstance);
+            return;
+        }
+
+        if (theme === 'light') {
+            tileLayer = window.L.tileLayer(
+                'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                { maxZoom: 18, attribution: '&copy; OpenStreetMap contributors' }
+            ).addTo(mapInstance);
+        } else {
+            tileLayer = window.L.tileLayer(
+                'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+                { maxZoom: 16, attribution: 'Tiles &copy; Esri' }
+            ).addTo(mapInstance);
+            labelLayer = window.L.tileLayer(
+                'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+                { maxZoom: 16 }
+            ).addTo(mapInstance);
+        }
     }
 
     function initMap() {
@@ -198,6 +228,7 @@
         quakeLayer = window.L.layerGroup().addTo(mapInstance);
 
         renderMapData();
+        fitMapToFilter();
     }
 
     function getFilteredCitiesForMap() {
@@ -1129,6 +1160,24 @@
         document.getElementById('cek-radius-cakupan')?.addEventListener('change', (e) => {
             state.showOverlay = e.target.checked;
             renderMapData();
+        });
+
+        document.getElementById('btn-layer-peta')?.addEventListener('click', () => {
+            state.mapStyle = 'map';
+            document.getElementById('btn-layer-peta').classList.add('chip-active');
+            document.getElementById('btn-layer-peta').setAttribute('aria-pressed', 'true');
+            document.getElementById('btn-layer-satelit').classList.remove('chip-active');
+            document.getElementById('btn-layer-satelit').setAttribute('aria-pressed', 'false');
+            updateMapTheme();
+        });
+
+        document.getElementById('btn-layer-satelit')?.addEventListener('click', () => {
+            state.mapStyle = 'satellite';
+            document.getElementById('btn-layer-satelit').classList.add('chip-active');
+            document.getElementById('btn-layer-satelit').setAttribute('aria-pressed', 'true');
+            document.getElementById('btn-layer-peta').classList.remove('chip-active');
+            document.getElementById('btn-layer-peta').setAttribute('aria-pressed', 'false');
+            updateMapTheme();
         });
 
         document.getElementById('btn-zoom-in')?.addEventListener('click', () => {
