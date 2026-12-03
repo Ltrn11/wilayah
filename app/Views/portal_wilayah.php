@@ -25,22 +25,22 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></noscript>
-    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=6') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=7') ?>">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 </head>
 <body>
     <a href="#konten-utama" class="skip-link">Langsung ke konten utama</a>
 
-    <header class="site-header">
+    <header class="site-header" id="site-header">
         <div class="container header-inner">
             <a class="brand" href="#konten-utama">
                 <span class="brand-mark" aria-hidden="true">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
                         <circle cx="12" cy="12" r="9"></circle>
-                        <polygon points="15.5,8.5 13.4,13.4 8.5,15.5 10.6,10.6" fill="currentColor" stroke="none"></polygon>
+                        <polygon class="brand-needle" points="15.5,8.5 13.4,13.4 8.5,15.5 10.6,10.6" fill="currentColor" stroke="none"></polygon>
                     </svg>
                 </span>
                 <span class="brand-text">
@@ -56,29 +56,35 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                     <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
                 </svg>
                 <input id="cari-global" type="search" class="search-input" placeholder="Cari kabupaten, kota, atau kode wilayah..." autocomplete="off">
+                <button type="button" id="btn-clear-cari-global" class="search-clear" aria-label="Hapus kata pencarian" hidden>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
             </div>
 
             <nav class="primary-nav" aria-label="Navigasi utama">
-                <a href="#peta-wilayah">Peta Wilayah</a>
-                <a href="#pantauan-terpadu">Pantauan</a>
-                <a href="#komparasi-wilayah">Komparasi</a>
-                <a href="#katalog-wilayah">Katalog Daerah</a>
+                <a href="#peta-wilayah" class="nav-link" data-nav-target="peta-wilayah">Peta Wilayah</a>
+                <a href="#pantauan-terpadu" class="nav-link" data-nav-target="pantauan-terpadu">Pantauan</a>
+                <a href="#komparasi-wilayah" class="nav-link" data-nav-target="komparasi-wilayah">Komparasi</a>
+                <a href="#katalog-wilayah" class="nav-link" data-nav-target="katalog-wilayah">Katalog Daerah</a>
             </nav>
 
             <div class="header-actions">
                 <button type="button" id="btn-tema" class="btn btn-ghost" aria-pressed="false" aria-label="Ubah ke mode terang">
-                    <svg id="ikon-tema-gelap" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <svg id="ikon-tema-gelap" class="theme-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <circle cx="12" cy="12" r="4"></circle>
                         <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
                     </svg>
-                    <svg id="ikon-tema-terang" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" hidden>
+                    <svg id="ikon-tema-terang" class="theme-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" hidden>
                         <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"></path>
                     </svg>
                     <span id="label-tema" class="theme-label">Terang</span>
                 </button>
 
                 <button type="button" id="btn-buka-modal" class="btn btn-primary header-add-btn">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                    <svg class="btn-icon-svg icon-plus" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                         <line x1="12" y1="5" x2="12" y2="19"></line>
                         <line x1="5" y1="12" x2="19" y2="12"></line>
                     </svg>
@@ -86,7 +92,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                 </button>
 
                 <button type="button" id="btn-menu-mobile" class="btn btn-ghost menu-toggle" aria-expanded="false" aria-controls="panel-nav-mobile">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <svg class="icon-menu" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <line x1="3" y1="7" x2="21" y2="7"></line>
                         <line x1="3" y1="12" x2="21" y2="12"></line>
                         <line x1="3" y1="17" x2="21" y2="17"></line>
@@ -100,16 +106,20 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
             <div class="container mobile-drawer-inner">
                 <div class="mobile-search-wrap">
                     <label class="sr-only" for="cari-mobile">Cari wilayah</label>
+                    <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="11" cy="11" r="7"></circle>
+                        <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+                    </svg>
                     <input id="cari-mobile" type="search" class="search-input" placeholder="Cari nama kabupaten/kota atau kode..." autocomplete="off">
                 </div>
                 <nav class="mobile-nav-links" aria-label="Navigasi perangkat seluler">
-                    <a href="#peta-wilayah">Peta Wilayah</a>
-                    <a href="#pantauan-terpadu">Pantauan</a>
-                    <a href="#komparasi-wilayah">Komparasi</a>
-                    <a href="#katalog-wilayah">Katalog Daerah</a>
+                    <a href="#peta-wilayah" data-nav-target="peta-wilayah">Peta Wilayah</a>
+                    <a href="#pantauan-terpadu" data-nav-target="pantauan-terpadu">Pantauan</a>
+                    <a href="#komparasi-wilayah" data-nav-target="komparasi-wilayah">Komparasi</a>
+                    <a href="#katalog-wilayah" data-nav-target="katalog-wilayah">Katalog Daerah</a>
                 </nav>
                 <button type="button" id="btn-buka-modal-mobile" class="btn btn-primary mobile-add-btn">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                    <svg class="btn-icon-svg icon-plus" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                         <line x1="12" y1="5" x2="12" y2="19"></line>
                         <line x1="5" y1="12" x2="19" y2="12"></line>
                     </svg>
@@ -119,7 +129,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
         </div>
     </header>
 
-    <main id="konten-utama">
+    <main id="konten-utama" tabindex="-1">
         <section class="section-command" aria-labelledby="judul-halaman">
             <div class="container command-grid">
                 <div class="command-intro">
@@ -129,7 +139,13 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                     </p>
                     <div class="command-actions">
                         <button type="button" id="btn-perbarui-data" class="btn btn-primary">
-                            Perbarui Data Terkini
+                            <svg class="btn-icon-svg icon-refresh" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                                <path d="M3 3v5h5"></path>
+                                <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+                                <path d="M16 16h5v5"></path>
+                            </svg>
+                            <span class="btn-label">Perbarui Data Terkini</span>
                         </button>
                         <a href="#katalog-wilayah" class="btn btn-secondary">
                             Jelajahi Katalog Daerah
@@ -137,7 +153,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                     </div>
                 </div>
 
-                <aside class="telemetry-panel" aria-label="Ringkasan cakupan wilayah">
+                <aside class="telemetry-panel" id="panel-ringkasan-utama" aria-label="Ringkasan cakupan wilayah">
                     <div class="db-status-row">
                         <span class="status-pill <?= $statusLayanan['siap'] ? 'status-ok' : 'status-error' ?>" id="badge-status-layanan">
                             <span class="status-dot" aria-hidden="true"></span>
@@ -183,8 +199,8 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
             </div>
         </section>
 
-        <div class="container">
-            <div id="status-aksi" class="action-feedback" role="status" aria-live="polite" hidden></div>
+        <div class="container feedback-container">
+            <div id="status-aksi" class="action-feedback" role="status" aria-live="polite" aria-atomic="true" hidden></div>
         </div>
 
         <section id="peta-wilayah" class="section-band" aria-labelledby="heading-peta">
@@ -227,7 +243,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                             </div>
                             <label class="toggle-inline" for="cek-radius-cakupan">
                                 <input id="cek-radius-cakupan" type="checkbox" checked>
-                                <span>Tampilkan Radius &amp; Garis Jarak</span>
+                                <span>Radius &amp; Garis Jarak</span>
                             </label>
                         </div>
                     </div>
@@ -273,7 +289,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                     </div>
                 </div>
 
-                <div class="inspector-grid">
+                <div class="inspector-grid" id="grid-pantauan">
                     <article class="panel panel-dominant" aria-labelledby="panel-induk-judul">
                         <div class="panel-header">
                             <h3 id="panel-induk-judul" class="panel-kicker">Profil Wilayah</h3>
@@ -283,7 +299,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                             <p class="province-label" id="detail-provinsi">-</p>
                             <h3 class="detail-name" id="detail-nama">Pilih wilayah dari peta atau katalog</h3>
 
-                            <dl class="detail-facts">
+                            <dl class="detail-facts detail-facts-ledger">
                                 <div class="fact-box">
                                     <dt>Garis Lintang</dt>
                                     <dd class="mono-val" id="detail-lat">-</dd>
@@ -373,8 +389,14 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                             <label for="pilih-komparasi-a" class="mono-label label-a">Wilayah A</label>
                             <select id="pilih-komparasi-a" class="select-control"></select>
                         </div>
-                        <button type="button" id="btn-tukar-komparasi" class="btn btn-ghost" aria-label="Tukar Wilayah A dan Wilayah B">
-                            Tukar
+                        <button type="button" id="btn-tukar-komparasi" class="btn btn-ghost btn-swap" aria-label="Tukar Wilayah A dan Wilayah B">
+                            <svg class="icon-swap" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <polyline points="17 1 21 5 17 9"></polyline>
+                                <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+                                <polyline points="7 23 3 19 7 15"></polyline>
+                                <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+                            </svg>
+                            <span>Tukar</span>
                         </button>
                         <div class="compare-select-group">
                             <label for="pilih-komparasi-b" class="mono-label label-b">Wilayah B</label>
@@ -402,7 +424,17 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                     <div class="catalog-tools">
                         <div class="catalog-search-wrap">
                             <label class="sr-only" for="filter-katalog">Filter nama atau kode wilayah</label>
+                            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <circle cx="11" cy="11" r="7"></circle>
+                                <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+                            </svg>
                             <input id="filter-katalog" type="search" class="search-input" placeholder="Cari nama daerah, kode, atau provinsi..." autocomplete="off">
+                            <button type="button" id="btn-clear-filter-katalog" class="search-clear" aria-label="Hapus filter pencarian" hidden>
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                                </svg>
+                            </button>
                         </div>
                         <label class="sr-only" for="filter-status-data">Filter kondisi laporan</label>
                         <select id="filter-status-data" class="select-control">
@@ -472,8 +504,8 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                     <h2 id="judul-modal-kota" class="modal-title">Tambah Kabupaten / Kota</h2>
                     <p class="section-desc">Masukkan identitas wilayah beserta koordinat geografisnya.</p>
                 </div>
-                <button type="button" id="btn-tutup-modal" class="btn btn-ghost btn-icon" aria-label="Tutup dialog tambah wilayah">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <button type="button" id="btn-tutup-modal" class="btn btn-ghost btn-icon btn-close-modal" aria-label="Tutup dialog tambah wilayah">
+                    <svg class="icon-close" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <line x1="18" y1="6" x2="6" y2="18"></line>
                         <line x1="6" y1="6" x2="18" y2="18"></line>
                     </svg>
@@ -486,42 +518,45 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                 <div class="field-row">
                     <div class="field-group">
                         <label for="input-kode">Kode Wilayah</label>
-                        <input id="input-kode" name="kode" type="text" maxlength="10" class="text-input mono-val" placeholder="Contoh: 1299" required>
-                        <span class="field-error" id="err-kode"></span>
+                        <input id="input-kode" name="kode" type="text" maxlength="10" class="text-input mono-val" placeholder="Contoh: 1299" aria-describedby="err-kode" required>
+                        <span class="field-error" id="err-kode" role="alert"></span>
                     </div>
                     <div class="field-group">
                         <label for="input-provinsi">Provinsi</label>
-                        <select id="input-provinsi" name="provinsi" class="select-control" required>
+                        <select id="input-provinsi" name="provinsi" class="select-control" aria-describedby="err-provinsi" required>
                             <option value="ACEH">ACEH</option>
                             <option value="SUMATERA UTARA" selected>SUMATERA UTARA</option>
                             <option value="SUMATERA BARAT">SUMATERA BARAT</option>
                         </select>
-                        <span class="field-error" id="err-provinsi"></span>
+                        <span class="field-error" id="err-provinsi" role="alert"></span>
                     </div>
                 </div>
 
                 <div class="field-group">
                     <label for="input-nama">Nama Kabupaten / Kota</label>
-                    <input id="input-nama" name="nama" type="text" maxlength="100" class="text-input" placeholder="Contoh: KOTA MEDAN BARU" required>
-                    <span class="field-error" id="err-nama"></span>
+                    <input id="input-nama" name="nama" type="text" maxlength="100" class="text-input" placeholder="Contoh: KOTA MEDAN BARU" aria-describedby="err-nama" required>
+                    <span class="field-error" id="err-nama" role="alert"></span>
                 </div>
 
                 <div class="field-row">
                     <div class="field-group">
                         <label for="input-lat">Garis Lintang (Latitude)</label>
-                        <input id="input-lat" name="latitude" type="number" step="0.0001" class="text-input mono-val" placeholder="Contoh: 3.5952" required>
-                        <span class="field-error" id="err-latitude"></span>
+                        <input id="input-lat" name="latitude" type="number" step="0.0001" class="text-input mono-val" placeholder="Contoh: 3.5952" aria-describedby="err-latitude" required>
+                        <span class="field-error" id="err-latitude" role="alert"></span>
                     </div>
                     <div class="field-group">
                         <label for="input-lon">Garis Bujur (Longitude)</label>
-                        <input id="input-lon" name="longitude" type="number" step="0.0001" class="text-input mono-val" placeholder="Contoh: 98.6722" required>
-                        <span class="field-error" id="err-longitude"></span>
+                        <input id="input-lon" name="longitude" type="number" step="0.0001" class="text-input mono-val" placeholder="Contoh: 98.6722" aria-describedby="err-longitude" required>
+                        <span class="field-error" id="err-longitude" role="alert"></span>
                     </div>
                 </div>
 
                 <div class="modal-actions">
                     <button type="button" id="btn-batal-modal" class="btn btn-ghost">Batal</button>
-                    <button type="submit" id="btn-simpan-kota" class="btn btn-primary">Simpan Wilayah</button>
+                    <button type="submit" id="btn-simpan-kota" class="btn btn-primary">
+                        <span class="btn-spinner" aria-hidden="true" hidden></span>
+                        <span class="btn-label">Simpan Wilayah</span>
+                    </button>
                 </div>
             </form>
         </div>
@@ -531,6 +566,6 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <script>
         window.WILAYAH_BASE_URL = <?= json_encode(rtrim(base_url('/'), '/')) ?>;
     </script>
-    <script src="<?= base_url('assets/js/wilayah.js?v=4') ?>" defer></script>
+    <script src="<?= base_url('assets/js/wilayah.js?v=5') ?>" defer></script>
 </body>
 </html>

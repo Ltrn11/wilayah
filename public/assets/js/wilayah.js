@@ -17,6 +17,7 @@
         page: 1,
         showOverlay: true,
         lastFocusBeforeModal: null,
+        isUpdatingData: false,
     };
 
     let mapInstance = null;
@@ -27,6 +28,12 @@
     let overlayLayer = null;
     let usingSvgFallback = false;
     let svgZoom = 1;
+    let feedbackTimer = null;
+    let releaseModalFocusTrap = null;
+    let modalCloseTimer = null;
+    let drawerCloseTimer = null;
+
+    const prefersReducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     function apiUrl(path) {
         return BASE_URL + path;
@@ -96,35 +103,98 @@
         }
     }
 
+    function getFeedbackIconSvg(type) {
+        if (type === 'loading') {
+            return '<span class="btn-spinner" aria-hidden="true"></span>';
+        }
+        if (type === 'ok') {
+            return '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="9 12 11.2 14.2 15.5 9.8"></polyline></svg>';
+        }
+        if (type === 'warning') {
+            return '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>';
+        }
+        return '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>';
+    }
+
+    function hideFeedback() {
+        const el = document.getElementById('status-aksi');
+        if (!el) return;
+        if (feedbackTimer) {
+            clearTimeout(feedbackTimer);
+            feedbackTimer = null;
+        }
+        el.hidden = true;
+        el.innerHTML = '';
+    }
+
     function showFeedback(type, message) {
         const el = document.getElementById('status-aksi');
         if (!el) return;
+        if (feedbackTimer) {
+            clearTimeout(feedbackTimer);
+            feedbackTimer = null;
+        }
+
+        // Clear first so screen readers re-announce repeated identical status messages.
+        el.innerHTML = '';
         el.hidden = false;
         el.className = 'action-feedback is-' + type;
-        el.textContent = message;
+
+        const dismissHtml = type !== 'loading'
+            ? '<button type="button" class="feedback-dismiss" aria-label="Tutup pemberitahuan"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>'
+            : '';
+
+        requestAnimationFrame(() => {
+            el.innerHTML = `<div class="feedback-content"><span class="feedback-icon">${getFeedbackIconSvg(type)}</span><span>${escapeHtml(message)}</span></div>${dismissHtml}`;
+            el.querySelector('.feedback-dismiss')?.addEventListener('click', hideFeedback);
+        });
+
+        if (type === 'ok') {
+            feedbackTimer = setTimeout(() => {
+                if (!el.matches(':hover') && !el.contains(document.activeElement)) {
+                    hideFeedback();
+                }
+            }, 6000);
+        }
+    }
+
+    function flashPanels(elements) {
+        if (prefersReducedMotion()) return;
+        elements.forEach((panel) => {
+            if (!panel) return;
+            panel.classList.remove('panel-refreshed');
+            void panel.offsetWidth;
+            panel.classList.add('panel-refreshed');
+        });
+    }
+
+    function pulseSelectControl(selectEl) {
+        if (!selectEl || prefersReducedMotion()) return;
+        selectEl.classList.add('is-changed');
+        setTimeout(() => selectEl.classList.remove('is-changed'), 420);
     }
 
     function getThemeColors() {
         const theme = document.documentElement.getAttribute('data-theme') || 'dark';
         if (theme === 'light') {
             return {
-                city: '#0369a1',
-                weather: '#065f46',
-                quake: '#b45309',
-                selected: '#0f172a',
-                svgBg: '#e2e8f0',
-                svgGrid: '#94a3b8',
-                svgText: '#334155',
+                city: '#0c687a',
+                weather: '#0b5d42',
+                quake: '#b45d14',
+                selected: '#141c24',
+                svgBg: '#e4eae7',
+                svgGrid: '#9aa8b3',
+                svgText: '#374553',
             };
         }
         return {
-            city: '#38bdf8',
-            weather: '#34d399',
-            quake: '#ffc174',
-            selected: '#ffffff',
-            svgBg: '#060e20',
-            svgGrid: '#25324c',
-            svgText: '#9aa8b8',
+            city: '#38bcd3',
+            weather: '#43d99d',
+            quake: '#f6b35b',
+            selected: '#eef2f6',
+            svgBg: '#0b1016',
+            svgGrid: '#253140',
+            svgText: '#97a6b6',
         };
     }
 
@@ -145,6 +215,12 @@
     }
 
     function toggleTheme() {
+        const btn = document.getElementById('btn-tema');
+        if (btn && !prefersReducedMotion()) {
+            btn.classList.add('is-switching');
+            setTimeout(() => btn.classList.remove('is-switching'), 260);
+        }
+
         const current = document.documentElement.getAttribute('data-theme') || 'dark';
         const next = current === 'dark' ? 'light' : 'dark';
         document.documentElement.setAttribute('data-theme', next);
@@ -404,7 +480,7 @@
         for (let lat = -2; lat <= 6; lat += 2) {
             const y = projY(lat).toFixed(1);
             gridLines += `<line x1="0" y1="${y}" x2="${width}" y2="${y}" stroke="${colors.svgGrid}" stroke-dasharray="4 4" stroke-width="1" />`;
-            gridLines += `<text x="10" y="${Number(y) - 4}" fill="${colors.svgText}" font-size="11" font-family="JetBrains Mono, monospace">${lat}&deg;</text>`;
+            gridLines += `<text x="10" y="${Number(y) - 4}" fill="${colors.svgText}" font-size="11" font-family="IBM Plex Mono, monospace">${lat}&deg;</text>`;
         }
 
         let lines = '';
@@ -598,7 +674,7 @@
                     <p>Laporan cuaca untuk <strong>${escapeHtml(city.nama)}</strong> belum tersedia saat ini.</p>
                     <p>Perbarui data terkini untuk mengambil informasi cuaca terbaru dari stasiun pemantauan.</p>
                     <div>
-                        <button type="button" class="btn btn-secondary btn-sm" data-trigger-perbarui>Perbarui Data Terkini</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-trigger-perbarui${state.isUpdatingData ? ' disabled' : ''}>Perbarui Data Terkini</button>
                     </div>
                 </div>
             `;
@@ -705,12 +781,12 @@
                 if (mapInstance && window.L) {
                     mapInstance.setView([lat, lon], 7);
                 }
-                document.getElementById('peta-wilayah')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                document.getElementById('peta-wilayah')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
             });
         });
     }
 
-    function buildCompareCardHtml(city, labelRole) {
+    function buildCompareCardHtml(city, labelRole, swatchClass) {
         if (!city) {
             return `<div class="panel-body"><p class="section-desc">Pilih wilayah untuk melihat perbandingan.</p></div>`;
         }
@@ -729,7 +805,10 @@
 
         return `
             <div class="panel-header">
-                <span class="panel-kicker">${escapeHtml(labelRole)} &middot; ${escapeHtml(city.provinsi)}</span>
+                <span class="panel-kicker compare-role-badge">
+                    <span class="role-swatch ${swatchClass}" aria-hidden="true"></span>
+                    <span>${escapeHtml(labelRole)} &middot; ${escapeHtml(city.provinsi)}</span>
+                </span>
                 <span class="code-chip">Kode ${escapeHtml(city.kode)}</span>
             </div>
             <div class="panel-body">
@@ -750,15 +829,16 @@
         `;
     }
 
-    function renderComparator() {
+    function renderComparator(animate) {
         const cardA = document.getElementById('kartu-komparasi-a');
         const cardB = document.getElementById('kartu-komparasi-b');
         const deltaEl = document.getElementById('matriks-selisih');
         const cityA = findCityById(state.compAId);
         const cityB = findCityById(state.compBId);
 
-        if (cardA) cardA.innerHTML = buildCompareCardHtml(cityA, 'Wilayah A');
-        if (cardB) cardB.innerHTML = buildCompareCardHtml(cityB, 'Wilayah B');
+        if (cardA) cardA.innerHTML = buildCompareCardHtml(cityA, 'Wilayah A', 'role-swatch-a');
+        if (cardB) cardB.innerHTML = buildCompareCardHtml(cityB, 'Wilayah B', 'role-swatch-b');
+        if (animate) flashPanels([cardA, cardB]);
 
         if (!deltaEl || !cityA || !cityB) return;
 
@@ -799,27 +879,49 @@
             qPctA = Math.round((qA.distanceKm / total) * 100);
         }
 
-        deltaEl.innerHTML = `
-            <div class="delta-card">
-                <div class="delta-head"><span class="delta-title">Jarak Antar Wilayah</span><span class="delta-highlight">${escapeHtml(jarakAB)}</span></div>
-                <div class="delta-values"><span>${escapeHtml(cityA.kode)}</span><span>${escapeHtml(cityB.kode)}</span></div>
-            </div>
-            <div class="delta-card">
-                <div class="delta-head"><span class="delta-title">Perbandingan Suhu</span><span class="delta-highlight">${escapeHtml(suhuTitle)}</span></div>
-                <div class="delta-bar"><span class="delta-bar-a" style="width:${suhuPctA}%"></span><span class="delta-bar-b" style="width:${100 - suhuPctA}%"></span></div>
-                <div class="delta-values"><span>${suhuA !== null ? `${suhuA}°C` : 'Kosong'}</span><span>${suhuB !== null ? `${suhuB}°C` : 'Kosong'}</span></div>
-            </div>
-            <div class="delta-card">
-                <div class="delta-head"><span class="delta-title">Curah Hujan</span><span class="delta-highlight">${escapeHtml(hujanTitle)}</span></div>
-                <div class="delta-bar"><span class="delta-bar-a" style="width:${hujanPctA}%"></span><span class="delta-bar-b" style="width:${100 - hujanPctA}%"></span></div>
-                <div class="delta-values"><span>${hujanA !== null ? `${hujanA} mm` : 'Kosong'}</span><span>${hujanB !== null ? `${hujanB} mm` : 'Kosong'}</span></div>
-            </div>
-            <div class="delta-card">
-                <div class="delta-head"><span class="delta-title">Jarak ke Gempa Terdekat</span><span class="delta-highlight">${escapeHtml(qTitle)}</span></div>
-                <div class="delta-bar"><span class="delta-bar-a" style="width:${qPctA}%"></span><span class="delta-bar-b" style="width:${100 - qPctA}%"></span></div>
-                <div class="delta-values"><span>${qA ? `${qA.distanceKm} km` : '-'}</span><span>${qB ? `${qB.distanceKm} km` : '-'}</span></div>
-            </div>
-        `;
+        // Reuse the delta DOM structure so bar width transitions animate cleanly on changes.
+        if (!deltaEl.querySelector('[data-delta-key="jarak"]')) {
+            deltaEl.innerHTML = `
+                <div class="delta-card" data-delta-key="jarak">
+                    <div class="delta-head"><span class="delta-title">Jarak Antar Wilayah</span><span class="delta-highlight" data-delta-val></span></div>
+                    <div class="delta-values"><span data-delta-a></span><span data-delta-b></span></div>
+                </div>
+                <div class="delta-card" data-delta-key="suhu">
+                    <div class="delta-head"><span class="delta-title">Perbandingan Suhu</span><span class="delta-highlight" data-delta-val></span></div>
+                    <div class="delta-bar"><span class="delta-bar-a"></span><span class="delta-bar-b"></span></div>
+                    <div class="delta-values"><span data-delta-a></span><span data-delta-b></span></div>
+                </div>
+                <div class="delta-card" data-delta-key="hujan">
+                    <div class="delta-head"><span class="delta-title">Curah Hujan</span><span class="delta-highlight" data-delta-val></span></div>
+                    <div class="delta-bar"><span class="delta-bar-a"></span><span class="delta-bar-b"></span></div>
+                    <div class="delta-values"><span data-delta-a></span><span data-delta-b></span></div>
+                </div>
+                <div class="delta-card" data-delta-key="gempa">
+                    <div class="delta-head"><span class="delta-title">Jarak ke Gempa Terdekat</span><span class="delta-highlight" data-delta-val></span></div>
+                    <div class="delta-bar"><span class="delta-bar-a"></span><span class="delta-bar-b"></span></div>
+                    <div class="delta-values"><span data-delta-a></span><span data-delta-b></span></div>
+                </div>
+            `;
+        }
+
+        const updateCard = (key, title, valA, valB, pctA) => {
+            const card = deltaEl.querySelector(`[data-delta-key="${key}"]`);
+            if (!card) return;
+            card.querySelector('[data-delta-val]').textContent = title;
+            card.querySelector('[data-delta-a]').textContent = valA;
+            card.querySelector('[data-delta-b]').textContent = valB;
+            const barA = card.querySelector('.delta-bar-a');
+            const barB = card.querySelector('.delta-bar-b');
+            if (barA && barB && typeof pctA === 'number') {
+                barA.style.width = `${pctA}%`;
+                barB.style.width = `${100 - pctA}%`;
+            }
+        };
+
+        updateCard('jarak', jarakAB, String(cityA.kode), String(cityB.kode));
+        updateCard('suhu', suhuTitle, suhuA !== null ? `${suhuA}°C` : 'Kosong', suhuB !== null ? `${suhuB}°C` : 'Kosong', suhuPctA);
+        updateCard('hujan', hujanTitle, hujanA !== null ? `${hujanA} mm` : 'Kosong', hujanB !== null ? `${hujanB} mm` : 'Kosong', hujanPctA);
+        updateCard('gempa', qTitle, qA ? `${qA.distanceKm} km` : '-', qB ? `${qB.distanceKm} km` : '-', qPctA);
     }
 
     function getFilteredCatalog() {
@@ -886,6 +988,9 @@
 
             gridWrap.innerHTML = pageItems.map((k) => {
                 const isSelected = Number(k.id) === Number(state.selectedCityId);
+                const selectedBadge = isSelected
+                    ? '<span class="status-pill status-active-tag">Dipantau</span>'
+                    : '';
                 const weatherPill = k.cuaca
                     ? `<span class="status-pill status-ok"><span class="status-dot" aria-hidden="true"></span><span>${k.cuaca.suhu}&deg;C &middot; ${k.cuaca.hujan} mm</span></span>`
                     : `<span class="status-pill status-neutral">Belum ada info cuaca</span>`;
@@ -904,13 +1009,14 @@
                             <div class="city-card-meta">
                                 <span class="mono-meta">${formatCoord(k.latitude, k.longitude)}</span>
                             </div>
-                            <div class="city-card-meta" style="margin-top:0.6rem">
+                            <div class="city-card-meta city-card-badges">
+                                ${selectedBadge}
                                 ${weatherPill}
                                 ${quakePill}
                             </div>
                         </div>
                         <div class="city-card-actions">
-                            <button type="button" class="btn btn-secondary btn-sm" data-select-city="${k.id}">Pantau</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-select-city="${k.id}" aria-pressed="${isSelected ? 'true' : 'false'}">${isSelected ? 'Sedang Dipantau' : 'Pantau'}</button>
                             <button type="button" class="btn btn-ghost btn-sm" data-compare-city="${k.id}">Bandingkan</button>
                         </div>
                     </article>
@@ -921,22 +1027,23 @@
             if (tableWrap) tableWrap.hidden = false;
 
             tbody.innerHTML = pageItems.map((k) => {
+                const isSelected = Number(k.id) === Number(state.selectedCityId);
                 const weatherText = k.cuaca ? `${k.cuaca.suhu}&deg;C / ${k.cuaca.hujan} mm` : 'Belum tersedia';
                 const quakeText = k.gempa && k.gempa.length > 0
                     ? `M ${k.gempa[0].magnitudo} (${k.gempa[0].jarak_km} km)`
                     : '-';
 
                 return `
-                    <tr>
+                    <tr class="${isSelected ? 'is-selected-row' : ''}">
                         <td class="mono-val">${escapeHtml(k.kode)}</td>
-                        <td><strong>${escapeHtml(k.nama)}</strong></td>
+                        <td><strong>${escapeHtml(k.nama)}</strong>${isSelected ? ' <span class="status-pill status-active-tag">Dipantau</span>' : ''}</td>
                         <td>${escapeHtml(k.provinsi)}</td>
                         <td class="mono-val">${formatCoord(k.latitude, k.longitude)}</td>
                         <td class="mono-val">${weatherText}</td>
                         <td class="mono-val">${quakeText}</td>
                         <td>
-                            <div style="display:flex;gap:0.4rem;flex-wrap:wrap">
-                                <button type="button" class="btn btn-secondary btn-sm" data-select-city="${k.id}">Pantau</button>
+                            <div class="table-actions">
+                                <button type="button" class="btn btn-secondary btn-sm" data-select-city="${k.id}">${isSelected ? 'Dipantau' : 'Pantau'}</button>
                                 <button type="button" class="btn btn-ghost btn-sm" data-compare-city="${k.id}">Bandingkan</button>
                             </div>
                         </td>
@@ -954,11 +1061,18 @@
         document.querySelectorAll('[data-compare-city]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const id = Number(btn.getAttribute('data-compare-city'));
+                const targetCity = findCityById(id);
                 state.compBId = id;
                 const selB = document.getElementById('pilih-komparasi-b');
-                if (selB) selB.value = String(id);
-                renderComparator();
-                document.getElementById('komparasi-wilayah')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                if (selB) {
+                    selB.value = String(id);
+                    pulseSelectControl(selB);
+                }
+                renderComparator(true);
+                if (targetCity) {
+                    showFeedback('ok', `${targetCity.nama} ditetapkan sebagai Wilayah B pada panel komparasi.`);
+                }
+                document.getElementById('komparasi-wilayah')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
             });
         });
     }
@@ -968,6 +1082,7 @@
         if (!city) return;
         state.selectedCityId = city.id;
         renderSelectedInspector();
+        flashPanels([...document.querySelectorAll('#grid-pantauan .panel')]);
         renderMapData();
         renderCatalog();
 
@@ -975,7 +1090,7 @@
             mapInstance.setView([city.latitude, city.longitude], Math.max(mapInstance.getZoom(), 8));
         }
         if (shouldScroll) {
-            document.getElementById('pantauan-terpadu')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            document.getElementById('pantauan-terpadu')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
         }
     }
 
@@ -985,17 +1100,36 @@
         populateCitySelects();
         renderSelectedInspector();
         renderRingkasanTable();
-        renderComparator();
+        renderComparator(false);
         renderCatalog();
         renderMapData();
     }
 
-    async function handlePerbaruiData() {
+    function setUpdateButtonState(isLoading) {
+        state.isUpdatingData = isLoading;
         const btn = document.getElementById('btn-perbarui-data');
+        const summaryPanel = document.getElementById('panel-ringkasan-utama');
+
         if (btn) {
-            btn.disabled = true;
-            btn.textContent = 'Memperbarui...';
+            btn.disabled = isLoading;
+            btn.classList.toggle('is-loading', isLoading);
+            btn.setAttribute('aria-busy', String(isLoading));
+            const label = btn.querySelector('.btn-label');
+            if (label) {
+                label.textContent = isLoading ? 'Memperbarui data...' : 'Perbarui Data Terkini';
+            }
         }
+        if (summaryPanel) {
+            summaryPanel.classList.toggle('is-syncing', isLoading);
+        }
+        document.querySelectorAll('[data-trigger-perbarui]').forEach((b) => {
+            b.disabled = isLoading;
+        });
+    }
+
+    async function handlePerbaruiData() {
+        if (state.isUpdatingData) return;
+        setUpdateButtonState(true);
         showFeedback('loading', 'Mengambil pembaruan data cuaca dan gempa terkini...');
         try {
             const res = await fetch(apiUrl('/panel/perbarui'), {
@@ -1009,10 +1143,7 @@
         } catch (err) {
             showFeedback('error', 'Pembaruan gagal dijalankan. Periksa koneksi jaringan lalu coba kembali.');
         } finally {
-            if (btn) {
-                btn.disabled = false;
-                btn.textContent = 'Perbarui Data Terkini';
-            }
+            setUpdateButtonState(false);
         }
     }
 
@@ -1022,6 +1153,12 @@
         const confirmed = window.confirm(`Hapus wilayah ${city.nama} (${city.kode})?`);
         if (!confirmed) return;
 
+        const hapusBtn = document.getElementById('btn-hapus-kota-aktif');
+        if (hapusBtn) {
+            hapusBtn.disabled = true;
+            hapusBtn.setAttribute('aria-busy', 'true');
+            hapusBtn.textContent = 'Menghapus...';
+        }
         showFeedback('loading', `Menghapus ${city.nama}...`);
         try {
             const res = await fetch(apiUrl(`/panel/kota/${city.id}`), {
@@ -1038,7 +1175,49 @@
             showFeedback('ok', data.message || 'Data wilayah telah dihapus.');
         } catch (err) {
             showFeedback('error', err.message || 'Gagal menghapus wilayah.');
+        } finally {
+            if (hapusBtn) {
+                hapusBtn.textContent = 'Hapus';
+                hapusBtn.removeAttribute('aria-busy');
+                hapusBtn.disabled = !findCityById(state.selectedCityId);
+            }
         }
+    }
+
+    const MODAL_FIELD_MAP = {
+        kode: 'input-kode',
+        nama: 'input-nama',
+        provinsi: 'input-provinsi',
+        latitude: 'input-lat',
+        longitude: 'input-lon',
+    };
+
+    function clearFieldError(fieldKey) {
+        const inputId = MODAL_FIELD_MAP[fieldKey];
+        const inputEl = inputId ? document.getElementById(inputId) : null;
+        const errEl = document.getElementById('err-' + fieldKey);
+        if (inputEl) {
+            inputEl.classList.remove('is-invalid', 'is-shake');
+            inputEl.removeAttribute('aria-invalid');
+        }
+        if (errEl) errEl.textContent = '';
+    }
+
+    function markFieldError(fieldKey, message) {
+        const inputId = MODAL_FIELD_MAP[fieldKey];
+        const inputEl = inputId ? document.getElementById(inputId) : null;
+        const errEl = document.getElementById('err-' + fieldKey);
+        if (errEl) errEl.textContent = message;
+        if (inputEl) {
+            inputEl.setAttribute('aria-invalid', 'true');
+            inputEl.classList.add('is-invalid');
+            if (!prefersReducedMotion()) {
+                inputEl.classList.remove('is-shake');
+                void inputEl.offsetWidth;
+                inputEl.classList.add('is-shake');
+            }
+        }
+        return inputEl;
     }
 
     function clearModalErrors() {
@@ -1047,28 +1226,101 @@
             errBox.hidden = true;
             errBox.textContent = '';
         }
-        ['kode', 'nama', 'provinsi', 'latitude', 'longitude'].forEach((field) => {
-            const el = document.getElementById('err-' + field);
-            if (el) el.textContent = '';
-        });
+        Object.keys(MODAL_FIELD_MAP).forEach(clearFieldError);
+    }
+
+    function trapModalFocus(modal) {
+        const selector = 'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+        const onKeydown = (e) => {
+            if (e.key !== 'Tab') return;
+            const focusable = [...modal.querySelectorAll(selector)].filter((el) => !el.hidden && el.offsetParent !== null);
+            if (focusable.length === 0) return;
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (e.shiftKey && document.activeElement === first) {
+                e.preventDefault();
+                last.focus();
+            } else if (!e.shiftKey && document.activeElement === last) {
+                e.preventDefault();
+                first.focus();
+            }
+        };
+        modal.addEventListener('keydown', onKeydown);
+        return () => modal.removeEventListener('keydown', onKeydown);
     }
 
     function openModal() {
         const modal = document.getElementById('modal-tambah-kota');
         if (!modal) return;
+        if (modalCloseTimer) {
+            clearTimeout(modalCloseTimer);
+            modalCloseTimer = null;
+        }
         state.lastFocusBeforeModal = document.activeElement;
         clearModalErrors();
         modal.hidden = false;
-        document.getElementById('input-kode')?.focus();
+        document.body.classList.add('modal-open');
+
+        if (releaseModalFocusTrap) releaseModalFocusTrap();
+        releaseModalFocusTrap = trapModalFocus(modal);
+
+        requestAnimationFrame(() => {
+            modal.classList.add('is-open');
+            document.getElementById('input-kode')?.focus();
+        });
     }
 
     function closeModal() {
         const modal = document.getElementById('modal-tambah-kota');
         if (!modal || modal.hidden) return;
-        modal.hidden = true;
-        if (state.lastFocusBeforeModal && typeof state.lastFocusBeforeModal.focus === 'function') {
-            state.lastFocusBeforeModal.focus();
+
+        modal.classList.remove('is-open');
+        document.body.classList.remove('modal-open');
+        if (releaseModalFocusTrap) {
+            releaseModalFocusTrap();
+            releaseModalFocusTrap = null;
         }
+
+        const finishClose = () => {
+            modal.hidden = true;
+            if (state.lastFocusBeforeModal && typeof state.lastFocusBeforeModal.focus === 'function') {
+                state.lastFocusBeforeModal.focus();
+            }
+        };
+
+        if (prefersReducedMotion()) {
+            finishClose();
+            return;
+        }
+        modalCloseTimer = setTimeout(finishClose, 220);
+    }
+
+    function setMobileDrawerOpen(willOpen) {
+        const drawer = document.getElementById('panel-nav-mobile');
+        const menuBtn = document.getElementById('btn-menu-mobile');
+        if (!drawer) return;
+
+        if (drawerCloseTimer) {
+            clearTimeout(drawerCloseTimer);
+            drawerCloseTimer = null;
+        }
+
+        menuBtn?.setAttribute('aria-expanded', String(willOpen));
+
+        if (willOpen) {
+            drawer.hidden = false;
+            requestAnimationFrame(() => drawer.classList.add('is-open'));
+            return;
+        }
+
+        drawer.classList.remove('is-open');
+        if (prefersReducedMotion()) {
+            drawer.hidden = true;
+            return;
+        }
+        drawerCloseTimer = setTimeout(() => {
+            drawer.hidden = true;
+        }, 200);
     }
 
     async function handleTambahKota(event) {
@@ -1084,8 +1336,15 @@
         };
 
         const btn = document.getElementById('btn-simpan-kota');
-        btn.disabled = true;
-        btn.textContent = 'Menyimpan...';
+        const btnLabel = btn?.querySelector('.btn-label');
+        const btnSpinner = btn?.querySelector('.btn-spinner');
+
+        if (btn) {
+            btn.disabled = true;
+            btn.setAttribute('aria-busy', 'true');
+        }
+        if (btnSpinner) btnSpinner.hidden = false;
+        if (btnLabel) btnLabel.textContent = 'Menyimpan...';
 
         try {
             const res = await fetch(apiUrl('/panel/kota'), {
@@ -1102,10 +1361,12 @@
                     errBox.textContent = data.message || 'Gagal menyimpan data wilayah.';
                 }
                 if (data.errors) {
+                    let firstInvalidEl = null;
                     Object.entries(data.errors).forEach(([k, v]) => {
-                        const fieldErr = document.getElementById('err-' + k);
-                        if (fieldErr) fieldErr.textContent = v;
+                        const fieldEl = markFieldError(k, v);
+                        if (!firstInvalidEl && fieldEl) firstInvalidEl = fieldEl;
                     });
+                    firstInvalidEl?.focus();
                 }
                 return;
             }
@@ -1125,8 +1386,12 @@
                 errBox.textContent = 'Gagal menyimpan data wilayah. Coba lagi beberapa saat.';
             }
         } finally {
-            btn.disabled = false;
-            btn.textContent = 'Simpan Wilayah';
+            if (btn) {
+                btn.disabled = false;
+                btn.removeAttribute('aria-busy');
+            }
+            if (btnSpinner) btnSpinner.hidden = true;
+            if (btnLabel) btnLabel.textContent = 'Simpan Wilayah';
         }
     }
 
@@ -1137,22 +1402,85 @@
             const el = document.getElementById(id);
             if (el && el.value !== value) el.value = value;
         });
+
+        const hasQuery = value.trim().length > 0;
+        const clearGlobal = document.getElementById('btn-clear-cari-global');
+        const clearCatalog = document.getElementById('btn-clear-filter-katalog');
+        if (clearGlobal) clearGlobal.hidden = !hasQuery;
+        if (clearCatalog) clearCatalog.hidden = !hasQuery;
+
         renderCatalog();
+    }
+
+    function initScrollBehavior() {
+        const header = document.getElementById('site-header');
+        const updateHeaderScroll = () => {
+            if (!header) return;
+            header.classList.toggle('is-scrolled', window.scrollY > 8);
+        };
+        updateHeaderScroll();
+        window.addEventListener('scroll', updateHeaderScroll, { passive: true });
+
+        const sectionIds = ['peta-wilayah', 'pantauan-terpadu', 'komparasi-wilayah', 'katalog-wilayah'];
+        const navLinks = [...document.querySelectorAll('[data-nav-target]')];
+
+        const setActiveNav = (activeId) => {
+            navLinks.forEach((link) => {
+                const active = link.getAttribute('data-nav-target') === activeId;
+                link.classList.toggle('is-active', active);
+                if (active) {
+                    link.setAttribute('aria-current', 'location');
+                } else {
+                    link.removeAttribute('aria-current');
+                }
+            });
+        };
+
+        if (typeof window.IntersectionObserver === 'function') {
+            const visibleMap = new Map();
+            const observer = new IntersectionObserver(
+                (entries) => {
+                    entries.forEach((entry) => {
+                        visibleMap.set(entry.target.id, entry.isIntersecting ? entry.intersectionRatio : 0);
+                    });
+                    let bestId = null;
+                    let bestRatio = 0;
+                    sectionIds.forEach((id) => {
+                        const r = visibleMap.get(id) || 0;
+                        if (r > bestRatio) {
+                            bestRatio = r;
+                            bestId = id;
+                        }
+                    });
+                    if (bestId) setActiveNav(bestId);
+                },
+                { rootMargin: '-20% 0px -55% 0px', threshold: [0, 0.2, 0.5] }
+            );
+
+            sectionIds.forEach((id) => {
+                const sec = document.getElementById(id);
+                if (sec) observer.observe(sec);
+            });
+        }
     }
 
     function bindEvents() {
         document.getElementById('btn-tema')?.addEventListener('click', toggleTheme);
         document.getElementById('btn-buka-modal')?.addEventListener('click', openModal);
         document.getElementById('btn-buka-modal-mobile')?.addEventListener('click', () => {
-            const drawer = document.getElementById('panel-nav-mobile');
-            const mBtn = document.getElementById('btn-menu-mobile');
-            if (drawer) drawer.hidden = true;
-            mBtn?.setAttribute('aria-expanded', 'false');
+            setMobileDrawerOpen(false);
             openModal();
         });
         document.getElementById('btn-tutup-modal')?.addEventListener('click', closeModal);
         document.getElementById('btn-batal-modal')?.addEventListener('click', closeModal);
         document.getElementById('form-tambah-kota')?.addEventListener('submit', handleTambahKota);
+
+        Object.entries(MODAL_FIELD_MAP).forEach(([fieldKey, inputId]) => {
+            const el = document.getElementById(inputId);
+            if (!el) return;
+            const eventName = el.tagName === 'SELECT' ? 'change' : 'input';
+            el.addEventListener(eventName, () => clearFieldError(fieldKey));
+        });
 
         const modal = document.getElementById('modal-tambah-kota');
         modal?.addEventListener('click', (e) => {
@@ -1162,23 +1490,18 @@
         const menuBtn = document.getElementById('btn-menu-mobile');
         const mobileDrawer = document.getElementById('panel-nav-mobile');
         menuBtn?.addEventListener('click', () => {
-            const willOpen = mobileDrawer.hidden;
-            mobileDrawer.hidden = !willOpen;
-            menuBtn.setAttribute('aria-expanded', String(willOpen));
+            const isOpen = mobileDrawer && !mobileDrawer.hidden && mobileDrawer.classList.contains('is-open');
+            setMobileDrawerOpen(!isOpen);
         });
         mobileDrawer?.querySelectorAll('a').forEach((link) => {
-            link.addEventListener('click', () => {
-                mobileDrawer.hidden = true;
-                menuBtn?.setAttribute('aria-expanded', 'false');
-            });
+            link.addEventListener('click', () => setMobileDrawerOpen(false));
         });
 
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 closeModal();
                 if (mobileDrawer && !mobileDrawer.hidden) {
-                    mobileDrawer.hidden = true;
-                    menuBtn?.setAttribute('aria-expanded', 'false');
+                    setMobileDrawerOpen(false);
                 }
             }
         });
@@ -1190,6 +1513,16 @@
             document.getElementById(id)?.addEventListener('input', (e) => {
                 syncSearchInputs(e.target.value);
             });
+        });
+
+        document.getElementById('btn-clear-cari-global')?.addEventListener('click', () => {
+            syncSearchInputs('');
+            document.getElementById('cari-global')?.focus();
+        });
+
+        document.getElementById('btn-clear-filter-katalog')?.addEventListener('click', () => {
+            syncSearchInputs('');
+            document.getElementById('filter-katalog')?.focus();
         });
 
         document.querySelectorAll('[data-prov-filter]').forEach((btn) => {
@@ -1274,47 +1607,68 @@
         });
 
         document.getElementById('pilih-kota-detail')?.addEventListener('change', (e) => {
+            pulseSelectControl(e.target);
             selectCity(Number(e.target.value), false);
         });
 
         document.getElementById('btn-set-komparasi-a')?.addEventListener('click', () => {
             if (!state.selectedCityId) return;
+            const city = findCityById(state.selectedCityId);
             state.compAId = state.selectedCityId;
-            document.getElementById('pilih-komparasi-a').value = String(state.compAId);
-            renderComparator();
-            document.getElementById('komparasi-wilayah')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            const selA = document.getElementById('pilih-komparasi-a');
+            if (selA) {
+                selA.value = String(state.compAId);
+                pulseSelectControl(selA);
+            }
+            renderComparator(true);
+            if (city) showFeedback('ok', `${city.nama} ditetapkan sebagai Wilayah A.`);
+            document.getElementById('komparasi-wilayah')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
         });
 
         document.getElementById('btn-set-komparasi-b')?.addEventListener('click', () => {
             if (!state.selectedCityId) return;
+            const city = findCityById(state.selectedCityId);
             state.compBId = state.selectedCityId;
-            document.getElementById('pilih-komparasi-b').value = String(state.compBId);
-            renderComparator();
-            document.getElementById('komparasi-wilayah')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            const selB = document.getElementById('pilih-komparasi-b');
+            if (selB) {
+                selB.value = String(state.compBId);
+                pulseSelectControl(selB);
+            }
+            renderComparator(true);
+            if (city) showFeedback('ok', `${city.nama} ditetapkan sebagai Wilayah B.`);
+            document.getElementById('komparasi-wilayah')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
         });
 
         document.getElementById('pilih-komparasi-a')?.addEventListener('change', (e) => {
             state.compAId = Number(e.target.value);
-            renderComparator();
+            pulseSelectControl(e.target);
+            renderComparator(true);
         });
 
         document.getElementById('pilih-komparasi-b')?.addEventListener('change', (e) => {
             state.compBId = Number(e.target.value);
-            renderComparator();
+            pulseSelectControl(e.target);
+            renderComparator(true);
         });
 
-        document.getElementById('btn-tukar-komparasi')?.addEventListener('click', () => {
+        document.getElementById('btn-tukar-komparasi')?.addEventListener('click', (e) => {
+            const btn = e.currentTarget;
+            btn.classList.toggle('is-flipped');
+
             const temp = state.compAId;
             state.compAId = state.compBId;
             state.compBId = temp;
-            document.getElementById('pilih-komparasi-a').value = String(state.compAId);
-            document.getElementById('pilih-komparasi-b').value = String(state.compBId);
-            renderComparator();
+            const selA = document.getElementById('pilih-komparasi-a');
+            const selB = document.getElementById('pilih-komparasi-b');
+            if (selA) selA.value = String(state.compAId);
+            if (selB) selB.value = String(state.compBId);
+            renderComparator(true);
         });
 
         document.getElementById('filter-status-data')?.addEventListener('change', (e) => {
             state.dataFilter = e.target.value;
             state.page = 1;
+            pulseSelectControl(e.target);
             renderCatalog();
         });
 
@@ -1368,6 +1722,7 @@
     document.addEventListener('DOMContentLoaded', () => {
         syncThemeButton();
         bindEvents();
+        initScrollBehavior();
         renderAll();
         initMap();
     });
