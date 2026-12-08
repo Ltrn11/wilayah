@@ -74,7 +74,7 @@
         const perProv = stats.per_provinsi || {};
         const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = String(text); };
         set('admin-stat-kota', stats.total_kota ?? 0);
-        set('admin-stat-prov', `Aceh ${perProv['ACEH'] ?? 0} · Sumut ${perProv['SUMATERA UTARA'] ?? 0} · Sumbar ${perProv['SUMATERA BARAT'] ?? 0}`);
+        set('admin-stat-prov', `Aceh ${perProv['ACEH'] ?? 0} · Sumatera Utara ${perProv['SUMATERA UTARA'] ?? 0} · Sumatera Barat ${perProv['SUMATERA BARAT'] ?? 0}`);
         set('admin-stat-cuaca', stats.total_rekam_cuaca ?? 0);
         set('admin-stat-cuaca-kota', `${stats.kota_dengan_cuaca ?? 0} daerah terpantau`);
         set('admin-stat-gempa', stats.total_gempa ?? 0);

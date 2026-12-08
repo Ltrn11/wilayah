@@ -12,6 +12,8 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>WilayahSumatera | Informasi Wilayah, Cuaca &amp; Gempa</title>
+    <link rel="icon" type="image/svg+xml" href="<?= base_url('favicon.svg?v=1') ?>">
+    <link rel="shortcut icon" href="<?= base_url('favicon.ico?v=2') ?>">
     <meta name="description" content="Portal informasi kabupaten dan kota di Aceh, Sumatera Utara, dan Sumatera Barat lengkap dengan peta sebaran, kondisi cuaca terkini, dan catatan gempa.">
     <script>
         (function () {
@@ -28,7 +30,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></noscript>
-    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=10') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=11') ?>">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 </head>
 <body>
@@ -144,7 +146,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                             <span class="status-dot" aria-hidden="true"></span>
                             <span id="teks-status-layanan"><?= $statusLayanan['siap'] ? 'Pantauan Aktif' : 'Data Belum Tersedia' ?></span>
                         </span>
-                        <span class="mono-meta">Aceh, Sumut &amp; Sumbar</span>
+                        <span class="mono-meta">Aceh, Sumatera Utara &amp; Sumatera Barat</span>
                     </div>
 
                     <?php if (! $statusLayanan['siap']): ?>
@@ -159,7 +161,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                             <dd>
                                 <span class="metric-num" id="stat-total-kota"><?= (int) $stats['total_kota'] ?></span>
                                 <span class="metric-note" id="stat-rincian-prov">
-                                    Aceh <?= (int) ($perProv['ACEH'] ?? 0) ?> &middot; Sumut <?= (int) ($perProv['SUMATERA UTARA'] ?? 0) ?> &middot; Sumbar <?= (int) ($perProv['SUMATERA BARAT'] ?? 0) ?>
+                                    Aceh <?= (int) ($perProv['ACEH'] ?? 0) ?> &middot; Sumatera Utara <?= (int) ($perProv['SUMATERA UTARA'] ?? 0) ?> &middot; Sumatera Barat <?= (int) ($perProv['SUMATERA BARAT'] ?? 0) ?>
                                 </span>
                             </dd>
                         </div>
@@ -203,10 +205,10 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                             Aceh (<span id="count-aceh"><?= (int) ($perProv['ACEH'] ?? 0) ?></span>)
                         </button>
                         <button type="button" class="chip" data-prov-filter="SUMATERA UTARA" aria-pressed="false">
-                            Sumut (<span id="count-sumut"><?= (int) ($perProv['SUMATERA UTARA'] ?? 0) ?></span>)
+                            Sumatera Utara (<span id="count-sumut"><?= (int) ($perProv['SUMATERA UTARA'] ?? 0) ?></span>)
                         </button>
                         <button type="button" class="chip" data-prov-filter="SUMATERA BARAT" aria-pressed="false">
-                            Sumbar (<span id="count-sumbar"><?= (int) ($perProv['SUMATERA BARAT'] ?? 0) ?></span>)
+                            Sumatera Barat (<span id="count-sumbar"><?= (int) ($perProv['SUMATERA BARAT'] ?? 0) ?></span>)
                         </button>
                     </div>
                 </div>
@@ -485,6 +487,6 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <script>
         window.WILAYAH_BASE_URL = <?= json_encode(rtrim(base_url('/'), '/')) ?>;
     </script>
-    <script src="<?= base_url('assets/js/wilayah.js?v=8') ?>" defer></script>
+    <script src="<?= base_url('assets/js/wilayah.js?v=9') ?>" defer></script>
 </body>
 </html>

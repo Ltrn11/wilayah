@@ -12,6 +12,8 @@ $jsonInit = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP |
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Panel Pengelola | WilayahSumatera</title>
+    <link rel="icon" type="image/svg+xml" href="<?= base_url('favicon.svg?v=1') ?>">
+    <link rel="shortcut icon" href="<?= base_url('favicon.ico?v=2') ?>">
     <script>
         (function () {
             try {
@@ -25,7 +27,7 @@ $jsonInit = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP |
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap">
-    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=10') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=11') ?>">
 </head>
 <body>
     <a href="#konten-admin" class="skip-link">Langsung ke konten pengelola</a>
@@ -130,7 +132,7 @@ $jsonInit = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP |
                         <dd>
                             <span class="metric-num" id="admin-stat-kota"><?= (int) ($stats['total_kota'] ?? 0) ?></span>
                             <span class="metric-note" id="admin-stat-prov">
-                                Aceh <?= (int) ($perProv['ACEH'] ?? 0) ?> &middot; Sumut <?= (int) ($perProv['SUMATERA UTARA'] ?? 0) ?> &middot; Sumbar <?= (int) ($perProv['SUMATERA BARAT'] ?? 0) ?>
+                                Aceh <?= (int) ($perProv['ACEH'] ?? 0) ?> &middot; Sumatera Utara <?= (int) ($perProv['SUMATERA UTARA'] ?? 0) ?> &middot; Sumatera Barat <?= (int) ($perProv['SUMATERA BARAT'] ?? 0) ?>
                             </span>
                         </dd>
                     </div>
@@ -375,6 +377,6 @@ $jsonInit = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP |
     <script>
         window.WILAYAH_BASE_URL = <?= json_encode(rtrim(base_url('/'), '/')) ?>;
     </script>
-    <script src="<?= base_url('assets/js/admin.js?v=2') ?>" defer></script>
+    <script src="<?= base_url('assets/js/admin.js?v=3') ?>" defer></script>
 </body>
 </html>

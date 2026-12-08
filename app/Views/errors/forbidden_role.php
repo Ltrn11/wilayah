@@ -9,6 +9,8 @@ $dashboardUrl = $user['dashboard_url'] ?? base_url('/');
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>403 Akses Ditolak | WilayahSumatera</title>
+    <link rel="icon" type="image/svg+xml" href="<?= base_url('favicon.svg?v=1') ?>">
+    <link rel="shortcut icon" href="<?= base_url('favicon.ico?v=2') ?>">
     <script>
         (function () {
             try {
@@ -22,7 +24,7 @@ $dashboardUrl = $user['dashboard_url'] ?? base_url('/');
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap">
-    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=10') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=11') ?>">
 </head>
 <body class="auth-body">
     <main class="auth-main" tabindex="-1">

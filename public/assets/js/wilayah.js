@@ -537,7 +537,7 @@
         };
 
         setText('stat-total-kota', stats.total_kota ?? 0);
-        setText('stat-rincian-prov', `Aceh ${perProv['ACEH'] ?? 0} · Sumut ${perProv['SUMATERA UTARA'] ?? 0} · Sumbar ${perProv['SUMATERA BARAT'] ?? 0}`);
+        setText('stat-rincian-prov', `Aceh ${perProv['ACEH'] ?? 0} · Sumatera Utara ${perProv['SUMATERA UTARA'] ?? 0} · Sumatera Barat ${perProv['SUMATERA BARAT'] ?? 0}`);
         setText('stat-total-cuaca', stats.total_rekam_cuaca ?? 0);
         setText('stat-kota-cuaca', `${stats.kota_dengan_cuaca ?? 0} daerah terpantau`);
         setText('stat-total-gempa', stats.total_gempa ?? 0);

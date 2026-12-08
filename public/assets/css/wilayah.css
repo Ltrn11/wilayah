@@ -905,6 +905,7 @@ code {
 
 .metric-note {
     font-size: 0.76rem;
+    line-height: 1.45;
     color: var(--text-secondary);
 }
 
@@ -1147,6 +1148,10 @@ code {
     margin-bottom: 1.35rem;
 }
 
+.section-head > div:first-child {
+    min-width: 0;
+}
+
 .section-title {
     margin: 0 0 0.28rem;
     font-family: var(--font-display);
@@ -1184,6 +1189,7 @@ code {
     font-family: var(--font-display);
     font-size: 0.83rem;
     font-weight: 500;
+    white-space: nowrap;
     user-select: none;
     transition:
         background-color var(--t-fast) var(--ease-out),
@@ -2263,10 +2269,12 @@ code {
         flex-direction: row;
         align-items: flex-end;
         justify-content: space-between;
+        gap: 1.25rem;
     }
 
     .filter-bar {
-        flex-wrap: nowrap;
+        flex-wrap: wrap;
+        justify-content: flex-end;
         flex-shrink: 0;
     }
 
