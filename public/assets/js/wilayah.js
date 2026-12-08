@@ -683,7 +683,7 @@
             const inRange = quakeMatch.distanceKm <= batasKm;
 
             gempaBadge.className = 'status-pill ' + (quakeMatch.directMatch ? 'status-seismic' : (inRange ? 'status-ok' : 'status-neutral'));
-            gempaBadge.innerHTML = `<span class="status-dot" aria-hidden="true"></span><span>${quakeMatch.directMatch ? 'Wilayah Terdekat' : (inRange ? 'Dalam Radius 500 km' : 'Di Luar Radius 500 km')}</span>`;
+            gempaBadge.innerHTML = `<span class="status-dot" aria-hidden="true"></span><span>${quakeMatch.directMatch ? 'Lokasi Terdekat' : (inRange ? 'Dalam Radius' : 'Di Luar Radius')}</span>`;
             gempaWaktu.textContent = q.waktu || '-';
 
             gempaEl.innerHTML = `

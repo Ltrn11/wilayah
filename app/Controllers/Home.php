@@ -66,11 +66,11 @@ class Home extends BaseController
                 }
 
                 $kotaId = null;
-                if (isset($item['kota_id']) && isset($kotaById[(int) $item['kota_id']])) {
-                    $kotaId = (int) $item['kota_id'];
-                } elseif (! empty($item['nama'])) {
-                    $key = strtoupper(trim((string) $item['nama']));
+                if (! empty($item['nama'])) {
+                    $key    = strtoupper(trim((string) $item['nama']));
                     $kotaId = $kotaByNama[$key] ?? null;
+                } elseif (isset($item['kota_id']) && isset($kotaById[(int) $item['kota_id']])) {
+                    $kotaId = (int) $item['kota_id'];
                 }
 
                 if ($kotaId === null) {

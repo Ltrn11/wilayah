@@ -325,7 +325,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
 
                     <article class="panel" aria-labelledby="panel-gempa-judul">
                         <div class="panel-header">
-                            <h3 id="panel-gempa-judul" class="panel-kicker">Aktivitas Gempa Terdekat</h3>
+                            <h3 id="panel-gempa-judul" class="panel-kicker">Gempa Terdekat</h3>
                             <span class="status-pill status-neutral" id="gempa-status-badge">Menunggu</span>
                         </div>
                         <div class="panel-body" id="konten-gempa-detail"></div>
@@ -487,6 +487,6 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <script>
         window.WILAYAH_BASE_URL = <?= json_encode(rtrim(base_url('/'), '/')) ?>;
     </script>
-    <script src="<?= base_url('assets/js/wilayah.js?v=9') ?>" defer></script>
+    <script src="<?= base_url('assets/js/wilayah.js?v=10') ?>" defer></script>
 </body>
 </html>
