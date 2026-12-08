@@ -222,7 +222,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                         </div>
                         <div class="map-legend">
                             <span class="legend-item"><span class="legend-swatch swatch-city" aria-hidden="true"></span>Wilayah</span>
-                            <span class="legend-item"><span class="legend-swatch swatch-weather" aria-hidden="true"></span>Ada Info Cuaca</span>
+                            <span class="legend-item"><span class="legend-swatch swatch-weather" aria-hidden="true"></span>Cuaca</span>
                             <span class="legend-item"><span class="legend-swatch swatch-quake" aria-hidden="true"></span>Titik Gempa</span>
                             <div class="view-switch" role="group" aria-label="Jenis lapisan peta">
                                 <button type="button" id="btn-layer-peta" class="chip chip-active" aria-pressed="true">Peta</button>
