@@ -53,6 +53,11 @@ require FCPATH . '../app/Config/Paths.php';
 
 $paths = new Paths();
 
+// Normalize lowercase HTTP/2 methods (e.g. 'get'/'post' from partner clients) for CI4 routing.
+if (isset($_SERVER['REQUEST_METHOD']) && is_string($_SERVER['REQUEST_METHOD'])) {
+    $_SERVER['REQUEST_METHOD'] = strtoupper($_SERVER['REQUEST_METHOD']);
+}
+
 // LOAD THE FRAMEWORK BOOTSTRAP FILE
 require $paths->systemDirectory . '/Boot.php';
 

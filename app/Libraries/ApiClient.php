@@ -16,7 +16,7 @@ class ApiClient
     private static function kirim(string $method, string $url, array $opsi): array
     {
         try {
-            $res = \Config\Services::curlrequest()->request($method, $url, $opsi);
+            $res = \Config\Services::curlrequest()->request(strtoupper($method), $url, $opsi);
             return ['code' => $res->getStatusCode(), 'body' => json_decode($res->getBody(), true)];
         } catch (\Throwable $e) {
             // App tujuan mati atau timeout: app ini tetap menjawab, tidak ikut error 500
@@ -29,12 +29,12 @@ class ApiClient
 
     public static function get(string $url, array $query = []): array
     {
-        return self::kirim('get', $url, self::opsi(['query' => $query]));
+        return self::kirim('GET', $url, self::opsi(['query' => $query]));
     }
 
     public static function post(string $url, array $data): array
     {
-        return self::kirim('post', $url, self::opsi(['json' => $data]));
+        return self::kirim('POST', $url, self::opsi(['json' => $data]));
     }
 
     // Pesan error terakhir dari panggilan publik() (untuk diagnosa)
