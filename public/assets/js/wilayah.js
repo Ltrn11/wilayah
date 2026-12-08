@@ -18,6 +18,7 @@
         showOverlay: true,
         lastFocusBeforeModal: null,
         isUpdatingData: false,
+        admin: (snapshot && snapshot.admin) ? snapshot.admin : { logged_in: false, username: null, nama: null },
     };
 
     let mapInstance = null;
@@ -31,6 +32,7 @@
     let feedbackTimer = null;
     let releaseModalFocusTrap = null;
     let modalCloseTimer = null;
+    let loginCloseTimer = null;
     let drawerCloseTimer = null;
 
     const prefersReducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1094,7 +1096,42 @@
         }
     }
 
+    function syncAdminUi() {
+        const isAdmin = Boolean(state.admin && state.admin.logged_in);
+        const username = (state.admin && state.admin.username) ? state.admin.username : '';
+
+        const setHidden = (id, hidden) => {
+            const el = document.getElementById(id);
+            if (el) el.hidden = hidden;
+        };
+
+        setHidden('btn-masuk-admin', isAdmin);
+        setHidden('btn-masuk-admin-mobile', isAdmin);
+        setHidden('btn-buka-modal', !isAdmin);
+        setHidden('btn-buka-modal-mobile', !isAdmin);
+        setHidden('btn-keluar-admin', !isAdmin);
+        setHidden('btn-keluar-admin-mobile', !isAdmin);
+        setHidden('mobile-admin-bar', !isAdmin);
+        setHidden('badge-mode-admin', !isAdmin);
+        setHidden('teks-cakupan-header', isAdmin);
+        setHidden('btn-hapus-kota-aktif', !isAdmin);
+
+        const adminBadgeText = document.getElementById('teks-mode-admin');
+        const mobileAdminLabel = document.getElementById('mobile-admin-label');
+        if (adminBadgeText) adminBadgeText.textContent = isAdmin ? `Admin: ${username}` : '';
+        if (mobileAdminLabel) mobileAdminLabel.textContent = isAdmin ? `Admin: ${username}` : '';
+
+        const logoutBtn = document.getElementById('btn-keluar-admin');
+        if (logoutBtn && isAdmin) {
+            logoutBtn.title = `Keluar dari mode admin (${username})`;
+        }
+    }
+
     function renderAll() {
+        if (snapshot && snapshot.admin) {
+            state.admin = snapshot.admin;
+        }
+        syncAdminUi();
         pickInitialIds();
         renderStats();
         populateCitySelects();
@@ -1148,6 +1185,11 @@
     }
 
     async function handleHapusKotaAktif() {
+        if (!state.admin || !state.admin.logged_in) {
+            showFeedback('warning', 'Masuk sebagai admin terlebih dahulu untuk menghapus data wilayah.');
+            openLoginModal();
+            return;
+        }
         const city = findCityById(state.selectedCityId);
         if (!city) return;
         const confirmed = window.confirm(`Hapus wilayah ${city.nama} (${city.kode})?`);
@@ -1166,6 +1208,12 @@
                 headers: { Accept: 'application/json' },
             });
             const data = await res.json();
+            if (res.status === 401) {
+                state.admin = { logged_in: false, username: null, nama: null };
+                syncAdminUi();
+                openLoginModal();
+                throw new Error(data.message || 'Sesi admin berakhir. Silakan masuk kembali.');
+            }
             if (!res.ok || data.status === 'error') {
                 throw new Error(data.message || 'Gagal menghapus wilayah.');
             }
@@ -1250,6 +1298,11 @@
     }
 
     function openModal() {
+        if (!state.admin || !state.admin.logged_in) {
+            showFeedback('warning', 'Masuk sebagai admin terlebih dahulu untuk menambah data wilayah.');
+            openLoginModal();
+            return;
+        }
         const modal = document.getElementById('modal-tambah-kota');
         if (!modal) return;
         if (modalCloseTimer) {
@@ -1293,6 +1346,182 @@
             return;
         }
         modalCloseTimer = setTimeout(finishClose, 220);
+    }
+
+    const LOGIN_FIELD_MAP = {
+        username: { input: 'login-username', err: 'err-login-username' },
+        password: { input: 'login-password', err: 'err-login-password' },
+    };
+
+    function clearLoginFieldError(fieldKey) {
+        const meta = LOGIN_FIELD_MAP[fieldKey];
+        if (!meta) return;
+        const inputEl = document.getElementById(meta.input);
+        const errEl = document.getElementById(meta.err);
+        if (inputEl) {
+            inputEl.classList.remove('is-invalid', 'is-shake');
+            inputEl.removeAttribute('aria-invalid');
+        }
+        if (errEl) errEl.textContent = '';
+    }
+
+    function markLoginFieldError(fieldKey, message) {
+        const meta = LOGIN_FIELD_MAP[fieldKey];
+        if (!meta) return null;
+        const inputEl = document.getElementById(meta.input);
+        const errEl = document.getElementById(meta.err);
+        if (errEl) errEl.textContent = message;
+        if (inputEl) {
+            inputEl.setAttribute('aria-invalid', 'true');
+            inputEl.classList.add('is-invalid');
+            if (!prefersReducedMotion()) {
+                inputEl.classList.remove('is-shake');
+                void inputEl.offsetWidth;
+                inputEl.classList.add('is-shake');
+            }
+        }
+        return inputEl;
+    }
+
+    function clearLoginErrors() {
+        const errBox = document.getElementById('error-login-umum');
+        if (errBox) {
+            errBox.hidden = true;
+            errBox.textContent = '';
+        }
+        Object.keys(LOGIN_FIELD_MAP).forEach(clearLoginFieldError);
+    }
+
+    function openLoginModal() {
+        const modal = document.getElementById('modal-login-admin');
+        if (!modal) return;
+        if (loginCloseTimer) {
+            clearTimeout(loginCloseTimer);
+            loginCloseTimer = null;
+        }
+        state.lastFocusBeforeModal = document.activeElement;
+        clearLoginErrors();
+        modal.hidden = false;
+        document.body.classList.add('modal-open');
+
+        if (releaseModalFocusTrap) releaseModalFocusTrap();
+        releaseModalFocusTrap = trapModalFocus(modal);
+
+        requestAnimationFrame(() => {
+            modal.classList.add('is-open');
+            document.getElementById('login-username')?.focus();
+        });
+    }
+
+    function closeLoginModal() {
+        const modal = document.getElementById('modal-login-admin');
+        if (!modal || modal.hidden) return;
+
+        modal.classList.remove('is-open');
+        document.body.classList.remove('modal-open');
+        if (releaseModalFocusTrap) {
+            releaseModalFocusTrap();
+            releaseModalFocusTrap = null;
+        }
+
+        const finishClose = () => {
+            modal.hidden = true;
+            if (state.lastFocusBeforeModal && typeof state.lastFocusBeforeModal.focus === 'function') {
+                state.lastFocusBeforeModal.focus();
+            }
+        };
+
+        if (prefersReducedMotion()) {
+            finishClose();
+            return;
+        }
+        loginCloseTimer = setTimeout(finishClose, 220);
+    }
+
+    async function handleLoginAdmin(event) {
+        event.preventDefault();
+        clearLoginErrors();
+
+        const payload = {
+            username: document.getElementById('login-username').value.trim(),
+            password: document.getElementById('login-password').value,
+        };
+
+        const btn = document.getElementById('btn-submit-login');
+        const btnLabel = btn?.querySelector('.btn-label');
+        const btnSpinner = btn?.querySelector('.btn-spinner');
+
+        if (btn) {
+            btn.disabled = true;
+            btn.setAttribute('aria-busy', 'true');
+        }
+        if (btnSpinner) btnSpinner.hidden = false;
+        if (btnLabel) btnLabel.textContent = 'Memeriksa...';
+
+        try {
+            const res = await fetch(apiUrl('/panel/admin/login'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+
+            if (!res.ok || data.status === 'error') {
+                const errBox = document.getElementById('error-login-umum');
+                if (errBox) {
+                    errBox.hidden = false;
+                    errBox.textContent = data.message || 'Gagal masuk sebagai admin.';
+                }
+                if (data.errors) {
+                    let firstInvalidEl = null;
+                    Object.entries(data.errors).forEach(([k, v]) => {
+                        const fieldEl = markLoginFieldError(k, v);
+                        if (!firstInvalidEl && fieldEl) firstInvalidEl = fieldEl;
+                    });
+                    firstInvalidEl?.focus();
+                } else {
+                    markLoginFieldError('password', '');
+                    document.getElementById('login-password')?.focus();
+                }
+                return;
+            }
+
+            state.admin = data.admin || { logged_in: true, username: payload.username, nama: payload.username };
+            document.getElementById('form-login-admin')?.reset();
+            closeLoginModal();
+            syncAdminUi();
+            showFeedback('ok', data.message || 'Berhasil masuk ke mode admin.');
+        } catch (err) {
+            const errBox = document.getElementById('error-login-umum');
+            if (errBox) {
+                errBox.hidden = false;
+                errBox.textContent = 'Koneksi gagal. Periksa jaringan lalu coba lagi.';
+            }
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.removeAttribute('aria-busy');
+            }
+            if (btnSpinner) btnSpinner.hidden = true;
+            if (btnLabel) btnLabel.textContent = 'Masuk';
+        }
+    }
+
+    async function handleLogoutAdmin() {
+        showFeedback('loading', 'Mengakhiri sesi admin...');
+        try {
+            const res = await fetch(apiUrl('/panel/admin/logout'), {
+                method: 'POST',
+                headers: { Accept: 'application/json' },
+            });
+            const data = await res.json();
+            state.admin = data.admin || { logged_in: false, username: null, nama: null };
+            closeModal();
+            syncAdminUi();
+            showFeedback('ok', data.message || 'Sesi admin telah diakhiri.');
+        } catch (err) {
+            showFeedback('error', 'Gagal mengakhiri sesi admin. Coba ulangi.');
+        }
     }
 
     function setMobileDrawerOpen(willOpen) {
@@ -1353,6 +1582,15 @@
                 body: JSON.stringify(payload),
             });
             const data = await res.json();
+
+            if (res.status === 401) {
+                state.admin = { logged_in: false, username: null, nama: null };
+                closeModal();
+                syncAdminUi();
+                showFeedback('warning', data.message || 'Sesi admin berakhir. Masuk kembali untuk menyimpan.');
+                openLoginModal();
+                return;
+            }
 
             if (!res.ok || data.status === 'error') {
                 const errBox = document.getElementById('error-modal-umum');
@@ -1466,6 +1704,42 @@
 
     function bindEvents() {
         document.getElementById('btn-tema')?.addEventListener('click', toggleTheme);
+        document.getElementById('btn-masuk-admin')?.addEventListener('click', openLoginModal);
+        document.getElementById('btn-masuk-admin-mobile')?.addEventListener('click', () => {
+            setMobileDrawerOpen(false);
+            openLoginModal();
+        });
+        document.getElementById('btn-keluar-admin')?.addEventListener('click', handleLogoutAdmin);
+        document.getElementById('btn-keluar-admin-mobile')?.addEventListener('click', () => {
+            setMobileDrawerOpen(false);
+            handleLogoutAdmin();
+        });
+        document.getElementById('btn-tutup-login')?.addEventListener('click', closeLoginModal);
+        document.getElementById('btn-batal-login')?.addEventListener('click', closeLoginModal);
+        document.getElementById('form-login-admin')?.addEventListener('submit', handleLoginAdmin);
+
+        document.getElementById('btn-toggle-password')?.addEventListener('click', (e) => {
+            const input = document.getElementById('login-password');
+            const iconLihat = document.getElementById('ikon-pass-lihat');
+            const iconSembunyi = document.getElementById('ikon-pass-sembunyi');
+            if (!input) return;
+            const willShow = input.type === 'password';
+            input.type = willShow ? 'text' : 'password';
+            e.currentTarget.setAttribute('aria-pressed', String(willShow));
+            e.currentTarget.setAttribute('aria-label', willShow ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+            if (iconLihat) iconLihat.hidden = willShow;
+            if (iconSembunyi) iconSembunyi.hidden = !willShow;
+        });
+
+        Object.entries(LOGIN_FIELD_MAP).forEach(([fieldKey, meta]) => {
+            document.getElementById(meta.input)?.addEventListener('input', () => clearLoginFieldError(fieldKey));
+        });
+
+        const loginModal = document.getElementById('modal-login-admin');
+        loginModal?.addEventListener('click', (e) => {
+            if (e.target === loginModal) closeLoginModal();
+        });
+
         document.getElementById('btn-buka-modal')?.addEventListener('click', openModal);
         document.getElementById('btn-buka-modal-mobile')?.addEventListener('click', () => {
             setMobileDrawerOpen(false);
@@ -1500,6 +1774,7 @@
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 closeModal();
+                closeLoginModal();
                 if (mobileDrawer && !mobileDrawer.hidden) {
                     setMobileDrawerOpen(false);
                 }

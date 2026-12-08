@@ -483,7 +483,9 @@ code {
 }
 
 .theme-label,
-.btn.header-add-btn {
+.btn.header-add-btn,
+.btn.header-admin-btn,
+.btn.header-logout-btn {
     display: none;
 }
 
@@ -516,8 +518,16 @@ code {
     transform: rotate(90deg);
 }
 
-.mobile-add-btn {
+.mobile-add-btn,
+.mobile-admin-btn,
+.mobile-logout-btn {
     width: 100%;
+}
+
+.mobile-admin-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
 }
 
 .btn {
@@ -1844,6 +1854,47 @@ code {
     transform: translateY(0) scale(1);
 }
 
+.modal-card-sm {
+    max-width: 440px;
+}
+
+.password-input-wrap {
+    position: relative;
+}
+
+.password-input-wrap .text-input {
+    padding-right: 2.9rem;
+}
+
+.password-toggle {
+    position: absolute;
+    right: 0.25rem;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: color var(--t-fast) var(--ease-out), background-color var(--t-fast) var(--ease-out);
+}
+
+.password-toggle:hover {
+    color: var(--text-primary);
+    background: var(--bg-surface-raised);
+}
+
+.auth-note {
+    margin: 0;
+    font-size: 0.78rem;
+    line-height: 1.5;
+    color: var(--text-muted);
+}
+
 .modal-header {
     padding: 1.05rem 1.25rem;
     border-bottom: 1px solid var(--border-subtle);
@@ -1974,11 +2025,15 @@ code {
         display: inline;
     }
 
-    .btn.header-add-btn {
+    .btn.header-add-btn,
+    .btn.header-admin-btn,
+    .btn.header-logout-btn {
         display: inline-flex;
     }
 
-    .btn.mobile-add-btn {
+    .btn.mobile-add-btn,
+    .btn.mobile-admin-btn,
+    .btn.mobile-logout-btn {
         display: none;
     }
 

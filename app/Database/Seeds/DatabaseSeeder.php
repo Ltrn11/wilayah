@@ -11,5 +11,6 @@ class DatabaseSeeder extends Seeder
         $this->call('KotaSeeder');
         $this->call('CuacaKotaSeeder');
         $this->call('GempaTerdekatSeeder');
+        $this->call('AdminSeeder');
     }
 }

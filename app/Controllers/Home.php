@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Libraries\ApiClient;
+use App\Models\AdminModel;
 use App\Models\CuacaKotaModel;
 use App\Models\GempaTerdekatModel;
 use App\Models\KotaModel;
@@ -30,6 +31,83 @@ class Home extends BaseController
     public function dataLengkap(): ResponseInterface
     {
         return $this->response->setJSON($this->kumpulkanDataDashboard());
+    }
+
+    public function loginAdmin(): ResponseInterface
+    {
+        $input = $this->request->getJSON(true);
+        if (! is_array($input)) {
+            $input = $this->request->getPost();
+        }
+
+        $username = strtolower(trim((string) ($input['username'] ?? '')));
+        $password = (string) ($input['password'] ?? '');
+
+        $errors = [];
+        if ($username === '') {
+            $errors['username'] = 'Username wajib diisi.';
+        }
+        if ($password === '') {
+            $errors['password'] = 'Kata sandi wajib diisi.';
+        }
+
+        if ($errors !== []) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'status'  => 'error',
+                'message' => 'Masukkan username dan kata sandi admin.',
+                'errors'  => $errors,
+            ]);
+        }
+
+        try {
+            $model = new AdminModel();
+            $admin = $model->where('username', $username)->first();
+        } catch (\Throwable $e) {
+            return $this->response->setStatusCode(500)->setJSON([
+                'status'  => 'error',
+                'message' => 'Layanan autentikasi sedang tidak tersedia.',
+            ]);
+        }
+
+        $aktif = $admin !== null && ($admin['aktif'] === true || $admin['aktif'] === 't' || $admin['aktif'] === 1 || $admin['aktif'] === '1');
+        if (! $aktif || ! password_verify($password, (string) $admin['password_hash'])) {
+            return $this->response->setStatusCode(401)->setJSON([
+                'status'  => 'error',
+                'message' => 'Username atau kata sandi tidak sesuai.',
+            ]);
+        }
+
+        $model->update($admin['id'], [
+            'last_login_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        $session = session();
+        $session->regenerate(true);
+        $session->set([
+            'admin_logged_in' => true,
+            'admin_id'        => (int) $admin['id'],
+            'admin_username'  => (string) $admin['username'],
+            'admin_nama'      => (string) $admin['nama'],
+        ]);
+
+        return $this->response->setStatusCode(200)->setJSON([
+            'status'  => 'ok',
+            'message' => "Berhasil masuk sebagai {$admin['nama']}.",
+            'admin'   => $this->statusAdminSaatIni(),
+        ]);
+    }
+
+    public function logoutAdmin(): ResponseInterface
+    {
+        $session = session();
+        $session->remove(['admin_logged_in', 'admin_id', 'admin_username', 'admin_nama']);
+        $session->regenerate(true);
+
+        return $this->response->setStatusCode(200)->setJSON([
+            'status'  => 'ok',
+            'message' => 'Sesi admin telah diakhiri.',
+            'admin'   => $this->statusAdminSaatIni(),
+        ]);
     }
 
     public function perbaruiDariLayanan(): ResponseInterface
@@ -517,6 +595,7 @@ class Home extends BaseController
         $kotaDenganCuaca = count(array_filter($kotaList, static fn(array $k): bool => $k['cuaca'] !== null));
 
         return [
+            'admin'          => $this->statusAdminSaatIni(),
             'status_layanan' => [
                 'siap'  => $layananSiap,
                 'pesan' => $pesanStatus,
@@ -535,6 +614,33 @@ class Home extends BaseController
             'kota'      => $kotaList,
             'ringkasan' => $ringkasan,
         ];
+    }
+
+    private function statusAdminSaatIni(): array
+    {
+        $session = session();
+        $adminId = (int) $session->get('admin_id');
+
+        if ($session->get('admin_logged_in') !== true || $adminId <= 0) {
+            return ['logged_in' => false, 'username' => null, 'nama' => null];
+        }
+
+        try {
+            $row   = (new AdminModel())->find($adminId);
+            $aktif = $row !== null && ($row['aktif'] === true || $row['aktif'] === 't' || $row['aktif'] === 1 || $row['aktif'] === '1');
+            if ($aktif) {
+                return [
+                    'logged_in' => true,
+                    'username'  => (string) $row['username'],
+                    'nama'      => (string) $row['nama'],
+                ];
+            }
+        } catch (\Throwable $e) {
+            // Fall through and clear invalid session below.
+        }
+
+        $session->remove(['admin_logged_in', 'admin_id', 'admin_username', 'admin_nama']);
+        return ['logged_in' => false, 'username' => null, 'nama' => null];
     }
 
     private function jarakKm(float $lat1, float $lon1, float $lat2, float $lon2): float
