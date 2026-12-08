@@ -175,10 +175,9 @@
         const theme = document.documentElement.getAttribute('data-theme') || 'dark';
         if (theme === 'light') {
             return {
-                cityStroke: '#475569',
-                cityFill: '#ffffff',
-                weatherFill: '#1d4ed8',
-                weatherHalo: '#ffffff',
+                city: '#475569',
+                weather: '#1d4ed8',
+                markerHalo: '#ffffff',
                 quake: '#dc2626',
                 radiusRing: '#0c687a',
                 selected: '#0f172a',
@@ -188,10 +187,9 @@
             };
         }
         return {
-            cityStroke: '#cbd5e1',
-            cityFill: '#0e141b',
-            weatherFill: '#38bdf8',
-            weatherHalo: '#0b1016',
+            city: '#cbd5e1',
+            weather: '#38bdf8',
+            markerHalo: '#0b1016',
             quake: '#ff6b57',
             radiusRing: '#38bcd3',
             selected: '#ffffff',
@@ -199,20 +197,6 @@
             svgGrid: '#253140',
             svgText: '#97a6b6',
         };
-    }
-
-    function updateMapLegendCounts(cities, quakes) {
-        const withCoords = cities.filter((k) => k.latitude !== null && k.longitude !== null);
-        const withWeather = withCoords.filter((k) => Boolean(k.cuaca)).length;
-        const withoutWeather = withCoords.length - withWeather;
-
-        const cityEl = document.getElementById('legend-count-city');
-        const weatherEl = document.getElementById('legend-count-weather');
-        const quakeEl = document.getElementById('legend-count-quake');
-
-        if (cityEl) cityEl.textContent = String(withoutWeather);
-        if (weatherEl) weatherEl.textContent = String(withWeather);
-        if (quakeEl) quakeEl.textContent = String(quakes.length);
     }
 
     function syncThemeButton() {
@@ -342,8 +326,6 @@
         const quakes = getRingkasanList();
         const selected = findCityById(state.selectedCityId);
 
-        updateMapLegendCounts(cities, quakes);
-
         cityLayer.clearLayers();
         quakeLayer.clearLayers();
         overlayLayer.clearLayers();
@@ -410,24 +392,15 @@
             if (k.latitude === null || k.longitude === null) return;
             const isSelected = Number(k.id) === Number(state.selectedCityId);
             const hasWeather = Boolean(k.cuaca);
+            const fillColor = hasWeather ? colors.weather : colors.city;
 
-            const markerStyle = hasWeather
-                ? {
-                    radius: isSelected ? 10 : 7,
-                    color: isSelected ? colors.selected : colors.weatherHalo,
-                    weight: isSelected ? 3 : 2,
-                    fillColor: colors.weatherFill,
-                    fillOpacity: 0.96,
-                }
-                : {
-                    radius: isSelected ? 9.5 : 6,
-                    color: isSelected ? colors.selected : colors.cityStroke,
-                    weight: isSelected ? 3 : 2.5,
-                    fillColor: colors.cityFill,
-                    fillOpacity: 0.96,
-                };
-
-            const marker = window.L.circleMarker([k.latitude, k.longitude], markerStyle);
+            const marker = window.L.circleMarker([k.latitude, k.longitude], {
+                radius: isSelected ? 10 : (hasWeather ? 7 : 5.5),
+                color: isSelected ? colors.selected : colors.markerHalo,
+                weight: isSelected ? 3 : 2,
+                fillColor: fillColor,
+                fillOpacity: 0.96,
+            });
 
             const cuacaLine = k.cuaca
                 ? `Suhu ${k.cuaca.suhu}&deg;C &middot; Hujan ${k.cuaca.hujan} mm`
@@ -506,8 +479,6 @@
         const cities = getFilteredCitiesForMap().filter((k) => k.latitude !== null && k.longitude !== null);
         const quakes = getRingkasanList();
 
-        updateMapLegendCounts(cities, quakes);
-
         const minLon = 94.5;
         const maxLon = 102.8;
         const minLat = -3.6;
@@ -538,12 +509,10 @@
             const cy = projY(k.latitude).toFixed(1);
             const isSelected = Number(k.id) === Number(state.selectedCityId);
             const hasWeather = Boolean(k.cuaca);
-            const fill = hasWeather ? colors.weatherFill : colors.cityFill;
-            const stroke = isSelected
-                ? colors.selected
-                : (hasWeather ? colors.weatherHalo : colors.cityStroke);
-            const sw = isSelected ? 3 : (hasWeather ? 1.8 : 2.2);
-            const r = isSelected ? 9 : (hasWeather ? 6.5 : 5.5);
+            const fill = hasWeather ? colors.weather : colors.city;
+            const stroke = isSelected ? colors.selected : colors.markerHalo;
+            const sw = isSelected ? 3 : 1.8;
+            const r = isSelected ? 9 : (hasWeather ? 6.5 : 5);
             const circle = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" data-svg-city="${k.id}" style="cursor:pointer"><title>${escapeHtml(k.nama)} (${escapeHtml(k.kode)})</title></circle>`;
             if (isSelected) {
                 selectedDot = circle;

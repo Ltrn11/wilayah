@@ -30,7 +30,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></noscript>
-    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=12') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=13') ?>">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 </head>
 <body>
@@ -221,23 +221,9 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                             <span class="code-chip" id="peta-fokus-koordinat">-</span>
                         </div>
                         <div class="map-legend">
-                            <div class="legend-group" aria-label="Legenda penanda peta">
-                                <span class="legend-item">
-                                    <span class="legend-swatch swatch-city" aria-hidden="true"></span>
-                                    <span>Wilayah (Belum Cuaca)</span>
-                                    <span class="legend-count" id="legend-count-city"><?= max(0, (int) $stats['total_kota'] - (int) $stats['kota_dengan_cuaca']) ?></span>
-                                </span>
-                                <span class="legend-item">
-                                    <span class="legend-swatch swatch-weather" aria-hidden="true"></span>
-                                    <span>Ada Info Cuaca</span>
-                                    <span class="legend-count" id="legend-count-weather"><?= (int) $stats['kota_dengan_cuaca'] ?></span>
-                                </span>
-                                <span class="legend-item">
-                                    <span class="legend-swatch swatch-quake" aria-hidden="true"></span>
-                                    <span>Titik Gempa</span>
-                                    <span class="legend-count" id="legend-count-quake"><?= (int) $stats['total_gempa'] ?></span>
-                                </span>
-                            </div>
+                            <span class="legend-item"><span class="legend-swatch swatch-city" aria-hidden="true"></span>Wilayah</span>
+                            <span class="legend-item"><span class="legend-swatch swatch-weather" aria-hidden="true"></span>Ada Info Cuaca</span>
+                            <span class="legend-item"><span class="legend-swatch swatch-quake" aria-hidden="true"></span>Titik Gempa</span>
                             <div class="view-switch" role="group" aria-label="Jenis lapisan peta">
                                 <button type="button" id="btn-layer-peta" class="chip chip-active" aria-pressed="true">Peta</button>
                                 <button type="button" id="btn-layer-satelit" class="chip" aria-pressed="false">Satelit</button>
@@ -501,6 +487,6 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <script>
         window.WILAYAH_BASE_URL = <?= json_encode(rtrim(base_url('/'), '/')) ?>;
     </script>
-    <script src="<?= base_url('assets/js/wilayah.js?v=11') ?>" defer></script>
+    <script src="<?= base_url('assets/js/wilayah.js?v=12') ?>" defer></script>
 </body>
 </html>
