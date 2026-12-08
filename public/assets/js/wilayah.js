@@ -175,24 +175,44 @@
         const theme = document.documentElement.getAttribute('data-theme') || 'dark';
         if (theme === 'light') {
             return {
-                city: '#0c687a',
-                weather: '#0b5d42',
-                quake: '#b45d14',
-                selected: '#141c24',
+                cityStroke: '#475569',
+                cityFill: '#ffffff',
+                weatherFill: '#1d4ed8',
+                weatherHalo: '#ffffff',
+                quake: '#dc2626',
+                radiusRing: '#0c687a',
+                selected: '#0f172a',
                 svgBg: '#e4eae7',
                 svgGrid: '#9aa8b3',
                 svgText: '#374553',
             };
         }
         return {
-            city: '#38bcd3',
-            weather: '#43d99d',
-            quake: '#f6b35b',
-            selected: '#eef2f6',
+            cityStroke: '#cbd5e1',
+            cityFill: '#0e141b',
+            weatherFill: '#38bdf8',
+            weatherHalo: '#0b1016',
+            quake: '#ff6b57',
+            radiusRing: '#38bcd3',
+            selected: '#ffffff',
             svgBg: '#0b1016',
             svgGrid: '#253140',
             svgText: '#97a6b6',
         };
+    }
+
+    function updateMapLegendCounts(cities, quakes) {
+        const withCoords = cities.filter((k) => k.latitude !== null && k.longitude !== null);
+        const withWeather = withCoords.filter((k) => Boolean(k.cuaca)).length;
+        const withoutWeather = withCoords.length - withWeather;
+
+        const cityEl = document.getElementById('legend-count-city');
+        const weatherEl = document.getElementById('legend-count-weather');
+        const quakeEl = document.getElementById('legend-count-quake');
+
+        if (cityEl) cityEl.textContent = String(withoutWeather);
+        if (weatherEl) weatherEl.textContent = String(withWeather);
+        if (quakeEl) quakeEl.textContent = String(quakes.length);
     }
 
     function syncThemeButton() {
@@ -322,6 +342,8 @@
         const quakes = getRingkasanList();
         const selected = findCityById(state.selectedCityId);
 
+        updateMapLegendCounts(cities, quakes);
+
         cityLayer.clearLayers();
         quakeLayer.clearLayers();
         overlayLayer.clearLayers();
@@ -331,16 +353,16 @@
             const rings = [
                 { km: 50, dash: '3 5', weight: 1.5, fillOpacity: 0.04 },
                 { km: 200, dash: '5 6', weight: 1.5, fillOpacity: 0.03 },
-                { km: batasKm, dash: '8 6', weight: 2, fillOpacity: 0.07 },
+                { km: batasKm, dash: '8 6', weight: 2, fillOpacity: 0.06 },
             ];
 
             rings.forEach((ring) => {
                 window.L.circle([selected.latitude, selected.longitude], {
                     radius: ring.km * 1000,
-                    color: colors.city,
+                    color: colors.radiusRing,
                     weight: ring.weight,
                     dashArray: ring.dash,
-                    fillColor: colors.city,
+                    fillColor: colors.radiusRing,
                     fillOpacity: ring.fillOpacity,
                     interactive: false,
                 }).addTo(overlayLayer);
@@ -382,19 +404,30 @@
             }
         }
 
+        let selectedMarker = null;
+
         cities.forEach((k) => {
             if (k.latitude === null || k.longitude === null) return;
             const isSelected = Number(k.id) === Number(state.selectedCityId);
             const hasWeather = Boolean(k.cuaca);
-            const fillColor = hasWeather ? colors.weather : colors.city;
 
-            const marker = window.L.circleMarker([k.latitude, k.longitude], {
-                radius: isSelected ? 9 : (hasWeather ? 7 : 5),
-                color: isSelected ? colors.selected : fillColor,
-                weight: isSelected ? 2.5 : 1.5,
-                fillColor: fillColor,
-                fillOpacity: isSelected ? 0.95 : 0.78,
-            });
+            const markerStyle = hasWeather
+                ? {
+                    radius: isSelected ? 10 : 7,
+                    color: isSelected ? colors.selected : colors.weatherHalo,
+                    weight: isSelected ? 3 : 2,
+                    fillColor: colors.weatherFill,
+                    fillOpacity: 0.96,
+                }
+                : {
+                    radius: isSelected ? 9.5 : 6,
+                    color: isSelected ? colors.selected : colors.cityStroke,
+                    weight: isSelected ? 3 : 2.5,
+                    fillColor: colors.cityFill,
+                    fillOpacity: 0.96,
+                };
+
+            const marker = window.L.circleMarker([k.latitude, k.longitude], markerStyle);
 
             const cuacaLine = k.cuaca
                 ? `Suhu ${k.cuaca.suhu}&deg;C &middot; Hujan ${k.cuaca.hujan} mm`
@@ -409,15 +442,22 @@
                 selectCity(k.id, false);
             });
             marker.addTo(cityLayer);
+            if (isSelected) {
+                selectedMarker = marker;
+            }
         });
+
+        if (selectedMarker && typeof selectedMarker.bringToFront === 'function') {
+            selectedMarker.bringToFront();
+        }
 
         quakes.forEach((g) => {
             const marker = window.L.circleMarker([g.latitude, g.longitude], {
-                radius: Math.max(7, Math.min(14, g.magnitudo * 1.9)),
+                radius: Math.max(8, Math.min(14, g.magnitudo * 1.9)),
                 color: colors.quake,
-                weight: 2,
+                weight: 2.2,
                 fillColor: colors.quake,
-                fillOpacity: 0.45,
+                fillOpacity: 0.28,
             });
 
             const targetText = g.kota
@@ -435,6 +475,14 @@
                 }
             });
             marker.addTo(quakeLayer);
+
+            window.L.circleMarker([g.latitude, g.longitude], {
+                radius: 3,
+                stroke: false,
+                fillColor: colors.quake,
+                fillOpacity: 0.95,
+                interactive: false,
+            }).addTo(quakeLayer);
 
             if (state.showOverlay && g.kota_lat !== null && g.kota_lon !== null) {
                 window.L.polyline(
@@ -457,6 +505,8 @@
         const colors = getThemeColors();
         const cities = getFilteredCitiesForMap().filter((k) => k.latitude !== null && k.longitude !== null);
         const quakes = getRingkasanList();
+
+        updateMapLegendCounts(cities, quakes);
 
         const minLon = 94.5;
         const maxLon = 102.8;
@@ -482,14 +532,26 @@
 
         let lines = '';
         let dots = '';
+        let selectedDot = '';
         cities.forEach((k) => {
             const cx = projX(k.longitude).toFixed(1);
             const cy = projY(k.latitude).toFixed(1);
             const isSelected = Number(k.id) === Number(state.selectedCityId);
-            const fill = k.cuaca ? colors.weather : colors.city;
-            const r = isSelected ? 8 : (k.cuaca ? 6 : 4.5);
-            dots += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${isSelected ? colors.selected : fill}" stroke-width="${isSelected ? 2.5 : 1}" data-svg-city="${k.id}" style="cursor:pointer"><title>${escapeHtml(k.nama)} (${escapeHtml(k.kode)})</title></circle>`;
+            const hasWeather = Boolean(k.cuaca);
+            const fill = hasWeather ? colors.weatherFill : colors.cityFill;
+            const stroke = isSelected
+                ? colors.selected
+                : (hasWeather ? colors.weatherHalo : colors.cityStroke);
+            const sw = isSelected ? 3 : (hasWeather ? 1.8 : 2.2);
+            const r = isSelected ? 9 : (hasWeather ? 6.5 : 5.5);
+            const circle = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" data-svg-city="${k.id}" style="cursor:pointer"><title>${escapeHtml(k.nama)} (${escapeHtml(k.kode)})</title></circle>`;
+            if (isSelected) {
+                selectedDot = circle;
+            } else {
+                dots += circle;
+            }
         });
+        dots += selectedDot;
 
         quakes.forEach((g) => {
             if (g.longitude < minLon || g.longitude > maxLon || g.latitude < minLat || g.latitude > maxLat) {
@@ -500,7 +562,8 @@
             if (state.showOverlay && g.kota_lat !== null && g.kota_lon !== null) {
                 lines += `<line x1="${qx}" y1="${qy}" x2="${projX(g.kota_lon).toFixed(1)}" y2="${projY(g.kota_lat).toFixed(1)}" stroke="${colors.quake}" stroke-width="2" stroke-dasharray="5 5" />`;
             }
-            dots += `<circle cx="${qx}" cy="${qy}" r="9" fill="${colors.quake}" fill-opacity="0.5" stroke="${colors.quake}" stroke-width="2" data-svg-quake="${g.kota_id || ''}" style="cursor:pointer"><title>Gempa M ${g.magnitudo}: ${escapeHtml(g.wilayah)}</title></circle>`;
+            dots += `<circle cx="${qx}" cy="${qy}" r="9" fill="${colors.quake}" fill-opacity="0.28" stroke="${colors.quake}" stroke-width="2.2" data-svg-quake="${g.kota_id || ''}" style="cursor:pointer"><title>Gempa M ${g.magnitudo}: ${escapeHtml(g.wilayah)}</title></circle>`;
+            dots += `<circle cx="${qx}" cy="${qy}" r="2.8" fill="${colors.quake}" pointer-events="none" />`;
         });
 
         container.innerHTML = `<svg viewBox="${vbX.toFixed(1)} ${vbY.toFixed(1)} ${vbW.toFixed(1)} ${vbH.toFixed(1)}" width="100%" height="100%" role="img" aria-label="Peta sebaran wilayah Sumatera" style="background:${colors.svgBg};display:block">${gridLines}${lines}${dots}</svg>`;
