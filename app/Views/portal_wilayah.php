@@ -2,8 +2,6 @@
 /** @var array<string, mixed> $snapshot */
 $statusLayanan = $snapshot['status_layanan'];
 $stats         = $snapshot['statistik'];
-$pengguna      = $snapshot['pengguna'] ?? ['logged_in' => false, 'nama' => null, 'username' => null, 'role' => null, 'dashboard_url' => null];
-$sudahMasuk    = ! empty($pengguna['logged_in']);
 $batasKm       = (int) ($snapshot['batas_km'] ?? 500);
 $perProv       = $stats['per_provinsi'] ?? [];
 $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
@@ -30,7 +28,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></noscript>
-    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=9') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=10') ?>">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 </head>
 <body>
@@ -57,7 +55,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                     <circle cx="11" cy="11" r="7"></circle>
                     <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
                 </svg>
-                <input id="cari-global" type="search" class="search-input" placeholder="Cari kabupaten, kota, atau kode wilayah..." autocomplete="off">
+                <input id="cari-global" type="search" class="search-input" placeholder="Cari daerah atau kode..." autocomplete="off">
                 <button type="button" id="btn-clear-cari-global" class="search-clear" aria-label="Hapus kata pencarian" hidden>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                         <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -84,18 +82,6 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                     </svg>
                     <span id="label-tema" class="theme-label">Terang</span>
                 </button>
-
-                <?php if ($sudahMasuk): ?>
-                    <a href="<?= esc($pengguna['dashboard_url']) ?>" class="btn btn-primary header-auth-btn">
-                        Dashboard
-                    </a>
-                    <form action="<?= base_url('logout') ?>" method="post" class="logout-form header-auth-form">
-                        <button type="submit" class="btn btn-ghost">Keluar</button>
-                    </form>
-                <?php else: ?>
-                    <a href="<?= base_url('login') ?>" class="btn btn-ghost header-auth-btn">Masuk</a>
-                    <a href="<?= base_url('register') ?>" class="btn btn-primary header-auth-btn">Daftar</a>
-                <?php endif; ?>
 
                 <button type="button" id="btn-menu-mobile" class="btn btn-ghost menu-toggle" aria-expanded="false" aria-controls="panel-nav-mobile">
                     <svg class="icon-menu" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -124,17 +110,6 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                     <a href="#komparasi-wilayah" data-nav-target="komparasi-wilayah">Komparasi</a>
                     <a href="#katalog-wilayah" data-nav-target="katalog-wilayah">Katalog Daerah</a>
                 </nav>
-                <div class="mobile-auth-row">
-                    <?php if ($sudahMasuk): ?>
-                        <a href="<?= esc($pengguna['dashboard_url']) ?>" class="btn btn-primary">Dashboard</a>
-                        <form action="<?= base_url('logout') ?>" method="post" class="logout-form">
-                            <button type="submit" class="btn btn-ghost">Keluar</button>
-                        </form>
-                    <?php else: ?>
-                        <a href="<?= base_url('login') ?>" class="btn btn-secondary">Masuk</a>
-                        <a href="<?= base_url('register') ?>" class="btn btn-primary">Daftar</a>
-                    <?php endif; ?>
-                </div>
             </div>
         </div>
     </header>
@@ -510,6 +485,6 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <script>
         window.WILAYAH_BASE_URL = <?= json_encode(rtrim(base_url('/'), '/')) ?>;
     </script>
-    <script src="<?= base_url('assets/js/wilayah.js?v=7') ?>" defer></script>
+    <script src="<?= base_url('assets/js/wilayah.js?v=8') ?>" defer></script>
 </body>
 </html>

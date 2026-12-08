@@ -10,7 +10,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Masuk | WilayahSumatera</title>
+    <title>Masuk Pengelola | WilayahSumatera</title>
     <script>
         (function () {
             try {
@@ -24,7 +24,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap">
-    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=9') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=10') ?>">
 </head>
 <body class="auth-body">
     <a href="#konten-login" class="skip-link">Langsung ke formulir masuk</a>
@@ -63,8 +63,8 @@
     <main id="konten-login" class="auth-main" tabindex="-1">
         <div class="auth-card">
             <div class="auth-head">
-                <h1 class="auth-title">Masuk ke Akun</h1>
-                <p class="section-desc">Masukkan username atau email serta kata sandi Anda untuk membuka dashboard.</p>
+                <h1 class="auth-title">Masuk Panel Pengelola</h1>
+                <p class="section-desc">Masukkan akun pengelola yang terdaftar di database untuk mengelola data wilayah.</p>
             </div>
 
             <?php if (! empty($okMsg)): ?>
@@ -133,7 +133,7 @@
             </form>
 
             <p class="auth-switch">
-                Belum punya akun? <a href="<?= base_url('register') ?>">Daftar di sini</a>
+                Akses terbatas untuk akun pengelola yang terdaftar di database. <a href="<?= base_url('/') ?>">Kembali ke Beranda</a>
             </p>
         </div>
     </main>

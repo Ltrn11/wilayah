@@ -337,6 +337,78 @@ class Home extends BaseController
         ]);
     }
 
+    public function ubahKota(int $id): ResponseInterface
+    {
+        $model = new KotaModel();
+        $row   = $model->find($id);
+        if (! $row) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'status'  => 'error',
+                'message' => 'Data wilayah tidak ditemukan.',
+            ]);
+        }
+
+        $input = $this->request->getJSON(true);
+        if (! is_array($input)) {
+            $input = $this->request->getPost();
+        }
+
+        $kode      = trim((string) ($input['kode'] ?? ''));
+        $nama      = strtoupper(trim((string) ($input['nama'] ?? '')));
+        $provinsi  = strtoupper(trim((string) ($input['provinsi'] ?? '')));
+        $latitude  = isset($input['latitude']) && $input['latitude'] !== '' ? (float) $input['latitude'] : null;
+        $longitude = isset($input['longitude']) && $input['longitude'] !== '' ? (float) $input['longitude'] : null;
+
+        $errors = [];
+        if ($kode === '' || strlen($kode) > 10) {
+            $errors['kode'] = 'Kode wilayah wajib diisi (maksimal 10 karakter).';
+        }
+        if ($nama === '' || strlen($nama) > 100) {
+            $errors['nama'] = 'Nama kabupaten atau kota wajib diisi (maksimal 100 karakter).';
+        }
+        if ($provinsi === '' || strlen($provinsi) > 100) {
+            $errors['provinsi'] = 'Provinsi wajib dipilih.';
+        }
+        if ($latitude === null || $latitude < -11.0 || $latitude > 7.0) {
+            $errors['latitude'] = 'Garis lintang harus pada rentang wilayah Indonesia (-11 sampai 7).';
+        }
+        if ($longitude === null || $longitude < 94.0 || $longitude > 142.0) {
+            $errors['longitude'] = 'Garis bujur harus pada rentang wilayah Indonesia (94 sampai 142).';
+        }
+
+        if ($errors !== []) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'status'  => 'error',
+                'message' => 'Periksa kembali isian formulir yang ditandai.',
+                'errors'  => $errors,
+            ]);
+        }
+
+        $duplikat = $model->where('kode', $kode)->where('id !=', $id)->first();
+        if ($duplikat) {
+            return $this->response->setStatusCode(409)->setJSON([
+                'status'  => 'error',
+                'message' => "Kode wilayah {$kode} sudah dipakai wilayah lain.",
+                'errors'  => ['kode' => "Kode {$kode} sudah dipakai wilayah lain."],
+            ]);
+        }
+
+        $model->update($id, [
+            'kode'      => $kode,
+            'nama'      => $nama,
+            'provinsi'  => $provinsi,
+            'latitude'  => $latitude,
+            'longitude' => $longitude,
+        ]);
+
+        return $this->response->setStatusCode(200)->setJSON([
+            'status'   => 'ok',
+            'message'  => "Data wilayah {$nama} ({$kode}) berhasil diperbarui.",
+            'kota'     => $model->find($id),
+            'snapshot' => $this->kumpulkanDataDashboard(),
+        ]);
+    }
+
     public function hapusKota(int $id): ResponseInterface
     {
         $model = new KotaModel();
@@ -522,7 +594,6 @@ class Home extends BaseController
         $kotaDenganCuaca = count(array_filter($kotaList, static fn(array $k): bool => $k['cuaca'] !== null));
 
         return [
-            'pengguna'       => AuthController::ringkasanPengguna(),
             'status_layanan' => [
                 'siap'  => $layananSiap,
                 'pesan' => $pesanStatus,

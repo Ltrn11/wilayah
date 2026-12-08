@@ -21,25 +21,22 @@ class AuthController extends BaseController
             $row = (new UserModel())->find($userId);
             if ($row !== null && UserModel::isAktif($row)) {
                 $role = strtolower(trim((string) $row['role']));
-                if (! in_array($role, ['admin', 'konsumen'], true)) {
-                    $role = 'konsumen';
+                if ($role === 'admin') {
+                    $session->set([
+                        'user_username' => (string) $row['username'],
+                        'user_nama'     => (string) $row['nama'],
+                        'user_role'     => 'admin',
+                    ]);
+
+                    return [
+                        'id'            => (int) $row['id'],
+                        'username'      => (string) $row['username'],
+                        'email'         => (string) $row['email'],
+                        'nama'          => (string) $row['nama'],
+                        'role'          => 'admin',
+                        'dashboard_url' => base_url('admin'),
+                    ];
                 }
-
-                // Always keep session metadata synchronized with database truth.
-                $session->set([
-                    'user_username' => (string) $row['username'],
-                    'user_nama'     => (string) $row['nama'],
-                    'user_role'     => $role,
-                ]);
-
-                return [
-                    'id'            => (int) $row['id'],
-                    'username'      => (string) $row['username'],
-                    'email'         => (string) $row['email'],
-                    'nama'          => (string) $row['nama'],
-                    'role'          => $role,
-                    'dashboard_url' => $role === 'admin' ? base_url('admin') : base_url('dashboard'),
-                ];
             }
         } catch (\Throwable $e) {
             // Fall through and clear invalid session below.
@@ -49,33 +46,11 @@ class AuthController extends BaseController
         return null;
     }
 
-    public static function ringkasanPengguna(): array
-    {
-        $user = self::penggunaAktif();
-        if ($user === null) {
-            return [
-                'logged_in'     => false,
-                'nama'          => null,
-                'username'      => null,
-                'role'          => null,
-                'dashboard_url' => null,
-            ];
-        }
-
-        return [
-            'logged_in'     => true,
-            'nama'          => $user['nama'],
-            'username'      => $user['username'],
-            'role'          => $user['role'],
-            'dashboard_url' => $user['dashboard_url'],
-        ];
-    }
-
     public function formLogin(): string|RedirectResponse
     {
         $user = self::penggunaAktif();
         if ($user !== null) {
-            return redirect()->to($user['dashboard_url']);
+            return redirect()->to(base_url('admin'));
         }
 
         return view('auth/login', [
@@ -119,21 +94,14 @@ class AuthController extends BaseController
                 ->with('auth_old', ['identitas' => $identitas]);
         }
 
-        if ($user === null || ! password_verify($password, (string) $user['password_hash'])) {
+        $isAdmin = $user !== null
+            && strtolower(trim((string) $user['role'])) === 'admin'
+            && UserModel::isAktif($user);
+
+        if (! $isAdmin || ! password_verify($password, (string) $user['password_hash'])) {
             return redirect()->to(base_url('login'))
                 ->with('auth_error', 'Username/email atau kata sandi tidak sesuai.')
                 ->with('auth_old', ['identitas' => $identitas]);
-        }
-
-        if (! UserModel::isAktif($user)) {
-            return redirect()->to(base_url('login'))
-                ->with('auth_error', 'Akun ini sedang dinonaktifkan. Hubungi pengurus untuk bantuan.')
-                ->with('auth_old', ['identitas' => $identitas]);
-        }
-
-        $role = strtolower(trim((string) $user['role']));
-        if (! in_array($role, ['admin', 'konsumen'], true)) {
-            $role = 'konsumen';
         }
 
         $model->update($user['id'], [
@@ -147,87 +115,10 @@ class AuthController extends BaseController
             'user_id'       => (int) $user['id'],
             'user_username' => (string) $user['username'],
             'user_nama'     => (string) $user['nama'],
-            'user_role'     => $role,
+            'user_role'     => 'admin',
         ]);
 
-        // Redirect automatically based solely on the database role.
-        $target = $role === 'admin' ? base_url('admin') : base_url('dashboard');
-        return redirect()->to($target);
-    }
-
-    public function formRegister(): string|RedirectResponse
-    {
-        $user = self::penggunaAktif();
-        if ($user !== null) {
-            return redirect()->to($user['dashboard_url']);
-        }
-
-        return view('auth/register', [
-            'errors'   => session()->getFlashdata('reg_errors') ?? [],
-            'errorMsg' => session()->getFlashdata('reg_error'),
-            'old'      => session()->getFlashdata('reg_old') ?? [],
-        ]);
-    }
-
-    public function prosesRegister(): RedirectResponse
-    {
-        $nama            = trim((string) $this->request->getPost('nama'));
-        $username        = strtolower(trim((string) $this->request->getPost('username')));
-        $email           = strtolower(trim((string) $this->request->getPost('email')));
-        $password        = (string) $this->request->getPost('password');
-        $passwordConfirm = (string) $this->request->getPost('password_confirm');
-
-        $old = [
-            'nama'     => $nama,
-            'username' => $username,
-            'email'    => $email,
-        ];
-
-        $errors = [];
-        if (mb_strlen($nama) < 3 || mb_strlen($nama) > 100) {
-            $errors['nama'] = 'Nama lengkap wajib 3 sampai 100 karakter.';
-        }
-        if ($username === '' || ! preg_match('/^[a-z0-9._-]{3,50}$/', $username)) {
-            $errors['username'] = 'Username wajib 3 sampai 50 karakter (huruf kecil, angka, titik, strip, atau garis bawah).';
-        }
-        if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 120) {
-            $errors['email'] = 'Masukkan alamat email yang valid.';
-        }
-        if (strlen($password) < 8) {
-            $errors['password'] = 'Kata sandi minimal 8 karakter.';
-        }
-        if ($passwordConfirm !== $password) {
-            $errors['password_confirm'] = 'Konfirmasi kata sandi tidak sama.';
-        }
-
-        $model = new UserModel();
-        if ($errors === []) {
-            if ($model->where('username', $username)->first()) {
-                $errors['username'] = 'Username sudah digunakan. Pilih username lain.';
-            }
-            if ($model->where('email', $email)->first()) {
-                $errors['email'] = 'Email sudah terdaftar. Gunakan email lain atau masuk ke akun Anda.';
-            }
-        }
-
-        if ($errors !== []) {
-            return redirect()->to(base_url('register'))
-                ->with('reg_errors', $errors)
-                ->with('reg_old', $old);
-        }
-
-        // Public registration always assigns 'konsumen'; any client-supplied role is ignored.
-        $model->insert([
-            'username'      => $username,
-            'email'         => $email,
-            'nama'          => $nama,
-            'password_hash' => password_hash($password, PASSWORD_DEFAULT),
-            'role'          => 'konsumen',
-            'aktif'         => true,
-        ]);
-
-        return redirect()->to(base_url('login'))
-            ->with('auth_ok', 'Pendaftaran berhasil. Silakan masuk menggunakan username atau email Anda.');
+        return redirect()->to(base_url('admin'));
     }
 
     public function logout(): RedirectResponse|ResponseInterface
@@ -240,12 +131,12 @@ class AuthController extends BaseController
         if (str_contains($accept, 'application/json')) {
             return $this->response->setJSON([
                 'status'   => 'ok',
-                'message'  => 'Anda telah keluar dari akun.',
+                'message'  => 'Sesi pengelola telah diakhiri.',
                 'redirect' => base_url('login'),
             ]);
         }
 
         return redirect()->to(base_url('login'))
-            ->with('auth_ok', 'Anda telah keluar dari akun.');
+            ->with('auth_ok', 'Sesi pengelola telah diakhiri.');
     }
 }

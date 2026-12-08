@@ -2,8 +2,6 @@
 /** @var array<string, mixed> $user */
 /** @var array<string, mixed> $snapshot */
 /** @var array<int, array<string, mixed>> $akunList */
-/** @var int $totalAdmin */
-/** @var int $totalKonsumen */
 $stats    = $snapshot['statistik'] ?? [];
 $perProv  = $stats['per_provinsi'] ?? [];
 $jsonInit = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
@@ -13,7 +11,7 @@ $jsonInit = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP |
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard Admin | WilayahSumatera</title>
+    <title>Panel Pengelola | WilayahSumatera</title>
     <script>
         (function () {
             try {
@@ -27,10 +25,10 @@ $jsonInit = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP |
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap">
-    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=9') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=10') ?>">
 </head>
 <body>
-    <a href="#konten-admin" class="skip-link">Langsung ke konten admin</a>
+    <a href="#konten-admin" class="skip-link">Langsung ke konten pengelola</a>
 
     <header class="site-header" id="site-header">
         <div class="container header-inner">
@@ -47,11 +45,11 @@ $jsonInit = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP |
                 </span>
             </a>
 
-            <nav class="primary-nav" aria-label="Navigasi admin">
-                <a href="#ringkasan-admin" class="nav-link is-active">Ringkasan</a>
-                <a href="#kelola-wilayah" class="nav-link">Kelola Wilayah</a>
-                <a href="#sinkronisasi-data" class="nav-link">Sinkronisasi</a>
-                <a href="#daftar-akun" class="nav-link">Akun Terdaftar</a>
+            <nav class="primary-nav" aria-label="Navigasi pengelola">
+                <a href="#ringkasan-admin" class="nav-link is-active" data-nav-target="ringkasan-admin">Ringkasan</a>
+                <a href="#kelola-wilayah" class="nav-link" data-nav-target="kelola-wilayah">Kelola Wilayah</a>
+                <a href="#sinkronisasi-data" class="nav-link" data-nav-target="sinkronisasi-data">Sinkronisasi</a>
+                <a href="#daftar-akun" class="nav-link" data-nav-target="daftar-akun">Akun Pengelola</a>
                 <a href="<?= base_url('/') ?>" class="nav-link">Beranda Publik</a>
             </nav>
 
@@ -92,14 +90,14 @@ $jsonInit = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP |
 
         <div id="panel-nav-mobile" class="mobile-drawer" hidden>
             <div class="container mobile-drawer-inner">
-                <nav class="mobile-nav-links" aria-label="Navigasi admin seluler">
-                    <a href="#ringkasan-admin">Ringkasan</a>
-                    <a href="#kelola-wilayah">Kelola Wilayah</a>
-                    <a href="#sinkronisasi-data">Sinkronisasi</a>
-                    <a href="#daftar-akun">Akun Terdaftar</a>
+                <nav class="mobile-nav-links" aria-label="Navigasi pengelola seluler">
+                    <a href="#ringkasan-admin" data-nav-target="ringkasan-admin">Ringkasan</a>
+                    <a href="#kelola-wilayah" data-nav-target="kelola-wilayah">Kelola Wilayah</a>
+                    <a href="#sinkronisasi-data" data-nav-target="sinkronisasi-data">Sinkronisasi</a>
+                    <a href="#daftar-akun" data-nav-target="daftar-akun">Akun Pengelola</a>
                     <a href="<?= base_url('/') ?>">Beranda Publik</a>
                 </nav>
-                <div class="mobile-auth-row">
+                <div class="admin-mobile-actions">
                     <button type="button" id="btn-buka-modal-mobile" class="btn btn-primary">Tambah Wilayah</button>
                     <form action="<?= base_url('logout') ?>" method="post" class="logout-form">
                         <button type="submit" class="btn btn-ghost">Keluar</button>
@@ -114,15 +112,15 @@ $jsonInit = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP |
             <div class="container">
                 <div class="dash-top-row">
                     <div>
-                        <span class="status-pill status-active-tag">Admin &middot; <?= esc($user['username'] ?? '') ?></span>
-                        <h1 id="judul-admin" class="page-title dash-title">Dashboard Pengelola Wilayah</h1>
+                        <span class="status-pill status-active-tag">Pengelola &middot; <?= esc($user['username'] ?? '') ?></span>
+                        <h1 id="judul-admin" class="page-title dash-title">Panel Pengelola Wilayah</h1>
                         <p class="page-lead">
-                            Halo, <strong><?= esc($user['nama'] ?? 'Admin') ?></strong>. Kelola daftar kabupaten dan kota Sumatera, jalankan sinkronisasi data cuaca serta gempa, dan pantau akun pengguna terdaftar.
+                            Halo, <strong><?= esc($user['nama'] ?? 'Pengelola') ?></strong>. Kelola data kabupaten dan kota Sumatera (tambah, ubah, hapus) serta jalankan sinkronisasi layanan cuaca dan gempa dari satu tempat.
                         </p>
                     </div>
                     <div class="command-actions">
                         <button type="button" id="btn-buka-modal-hero" class="btn btn-primary">Tambah Wilayah Baru</button>
-                        <a href="<?= base_url('/') ?>" class="btn btn-secondary">Lihat Portal Publik</a>
+                        <a href="<?= base_url('/') ?>" class="btn btn-secondary">Buka Beranda Publik</a>
                     </div>
                 </div>
 
@@ -151,10 +149,10 @@ $jsonInit = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP |
                         </dd>
                     </div>
                     <div class="dash-stat-card">
-                        <dt>Akun Terdaftar</dt>
+                        <dt>Akun Pengelola</dt>
                         <dd>
                             <span class="metric-num"><?= count($akunList) ?></span>
-                            <span class="metric-note"><?= $totalAdmin ?> admin &middot; <?= $totalKonsumen ?> konsumen</span>
+                            <span class="metric-note">terdaftar di database</span>
                         </dd>
                     </div>
                 </dl>
@@ -264,8 +262,8 @@ $jsonInit = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP |
             <div class="container">
                 <div class="section-head">
                     <div>
-                        <h2 id="heading-akun" class="section-title">Daftar Akun Terdaftar</h2>
-                        <p class="section-desc">Akun admin hanya dapat ditambahkan melalui database atau CLI server. Pendaftaran publik selalu berstatus konsumen.</p>
+                        <h2 id="heading-akun" class="section-title">Akun Pengelola Terdaftar</h2>
+                        <p class="section-desc">Penambahan atau perubahan akun pengelola hanya dilakukan lewat database atau perintah CLI server.</p>
                     </div>
                 </div>
 
@@ -276,10 +274,8 @@ $jsonInit = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP |
                                 <th scope="col">Nama</th>
                                 <th scope="col">Username</th>
                                 <th scope="col">Email</th>
-                                <th scope="col">Role</th>
                                 <th scope="col">Login Terakhir</th>
                                 <th scope="col">Status</th>
-                                <th scope="col">Kelola</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -288,25 +284,11 @@ $jsonInit = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP |
                                     <td><strong><?= esc($akun['nama']) ?></strong></td>
                                     <td class="mono-val"><?= esc($akun['username']) ?></td>
                                     <td><?= esc($akun['email']) ?></td>
-                                    <td>
-                                        <span class="status-pill <?= $akun['role'] === 'admin' ? 'status-active-tag' : 'status-neutral' ?>">
-                                            <?= $akun['role'] === 'admin' ? 'Admin' : 'Konsumen' ?>
-                                        </span>
-                                    </td>
                                     <td class="mono-meta"><?= esc($akun['last_login_at'] ?: 'Belum pernah') ?></td>
                                     <td>
-                                        <span class="status-pill <?= $akun['aktif'] ? 'status-ok' : 'status-error' ?>" data-user-status="<?= (int) $akun['id'] ?>">
+                                        <span class="status-pill <?= $akun['aktif'] ? 'status-ok' : 'status-error' ?>">
                                             <?= $akun['aktif'] ? 'Aktif' : 'Nonaktif' ?>
                                         </span>
-                                    </td>
-                                    <td>
-                                        <?php if ($akun['role'] !== 'admin'): ?>
-                                            <button type="button" class="btn btn-ghost btn-sm" data-toggle-user="<?= (int) $akun['id'] ?>">
-                                                <?= $akun['aktif'] ? 'Nonaktifkan' : 'Aktifkan' ?>
-                                            </button>
-                                        <?php else: ?>
-                                            <span class="mono-meta">Terlindungi</span>
-                                        <?php endif; ?>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -329,9 +311,9 @@ $jsonInit = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP |
             <div class="modal-header">
                 <div>
                     <h2 id="judul-modal-kota" class="modal-title">Tambah Kabupaten / Kota</h2>
-                    <p class="section-desc">Masukkan identitas wilayah beserta koordinat geografisnya.</p>
+                    <p id="subjudul-modal-kota" class="section-desc">Masukkan identitas wilayah beserta koordinat geografisnya.</p>
                 </div>
-                <button type="button" id="btn-tutup-modal" class="btn btn-ghost btn-icon btn-close-modal" aria-label="Tutup dialog tambah wilayah">
+                <button type="button" id="btn-tutup-modal" class="btn btn-ghost btn-icon btn-close-modal" aria-label="Tutup dialog wilayah">
                     <svg class="icon-close" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <line x1="18" y1="6" x2="6" y2="18"></line>
                         <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -393,6 +375,6 @@ $jsonInit = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP |
     <script>
         window.WILAYAH_BASE_URL = <?= json_encode(rtrim(base_url('/'), '/')) ?>;
     </script>
-    <script src="<?= base_url('assets/js/admin.js?v=1') ?>" defer></script>
+    <script src="<?= base_url('assets/js/admin.js?v=2') ?>" defer></script>
 </body>
 </html>

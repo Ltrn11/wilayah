@@ -10,6 +10,7 @@
         prov: 'ALL',
         page: 1,
         perPage: 15,
+        editingId: null,
         lastFocus: null,
     };
 
@@ -27,6 +28,11 @@
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#39;');
+    }
+
+    function findCity(id) {
+        const list = Array.isArray(snapshot.kota) ? snapshot.kota : [];
+        return list.find((k) => Number(k.id) === Number(id)) || null;
     }
 
     function showFeedback(type, message) {
@@ -115,7 +121,10 @@
                         <td class="mono-val">${coord}</td>
                         <td class="mono-val">${cuaca}</td>
                         <td>
-                            <button type="button" class="btn btn-danger-ghost btn-sm" data-hapus-kota="${k.id}" data-hapus-nama="${escapeHtml(k.nama)}">Hapus</button>
+                            <div class="table-actions">
+                                <button type="button" class="btn btn-secondary btn-sm" data-edit-kota="${k.id}">Ubah</button>
+                                <button type="button" class="btn btn-danger-ghost btn-sm" data-hapus-kota="${k.id}" data-hapus-nama="${escapeHtml(k.nama)}">Hapus</button>
+                            </div>
                         </td>
                     </tr>
                 `;
@@ -128,6 +137,13 @@
         if (info) info.textContent = filtered.length ? `Halaman ${state.page} dari ${totalPages}` : '';
         if (prev) prev.disabled = state.page <= 1;
         if (next) next.disabled = state.page >= totalPages;
+
+        tbody.querySelectorAll('[data-edit-kota]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const city = findCity(Number(btn.getAttribute('data-edit-kota')));
+                if (city) openModal(city);
+            });
+        });
 
         tbody.querySelectorAll('[data-hapus-kota]').forEach((btn) => {
             btn.addEventListener('click', () => handleHapusKota(btn));
@@ -186,12 +202,34 @@
         });
     }
 
-    function openModal() {
+    function openModal(cityToEdit) {
         const modal = document.getElementById('modal-tambah-kota');
         if (!modal) return;
         if (closeTimer) clearTimeout(closeTimer);
         state.lastFocus = document.activeElement;
+        state.editingId = cityToEdit ? Number(cityToEdit.id) : null;
         clearErrors();
+
+        const titleEl = document.getElementById('judul-modal-kota');
+        const subEl = document.getElementById('subjudul-modal-kota');
+        const submitLabel = document.querySelector('#btn-simpan-kota .btn-label');
+
+        if (cityToEdit) {
+            if (titleEl) titleEl.textContent = 'Ubah Kabupaten / Kota';
+            if (subEl) subEl.textContent = 'Perbarui identitas atau koordinat wilayah yang dipilih.';
+            if (submitLabel) submitLabel.textContent = 'Simpan Perubahan';
+            document.getElementById('input-kode').value = cityToEdit.kode ?? '';
+            document.getElementById('input-nama').value = cityToEdit.nama ?? '';
+            document.getElementById('input-provinsi').value = cityToEdit.provinsi ?? 'SUMATERA UTARA';
+            document.getElementById('input-lat').value = cityToEdit.latitude ?? '';
+            document.getElementById('input-lon').value = cityToEdit.longitude ?? '';
+        } else {
+            if (titleEl) titleEl.textContent = 'Tambah Kabupaten / Kota';
+            if (subEl) subEl.textContent = 'Masukkan identitas wilayah beserta koordinat geografisnya.';
+            if (submitLabel) submitLabel.textContent = 'Simpan Wilayah';
+            document.getElementById('form-tambah-kota')?.reset();
+        }
+
         modal.hidden = false;
         document.body.classList.add('modal-open');
 
@@ -219,6 +257,7 @@
         if (!modal || modal.hidden) return;
         modal.classList.remove('is-open');
         document.body.classList.remove('modal-open');
+        state.editingId = null;
         if (releaseTrap) { releaseTrap(); releaseTrap = null; }
         const done = () => {
             modal.hidden = true;
@@ -228,9 +267,11 @@
         else closeTimer = setTimeout(done, 200);
     }
 
-    async function handleTambahKota(e) {
+    async function handleSimpanKota(e) {
         e.preventDefault();
         clearErrors();
+
+        const isEdit = state.editingId !== null;
         const payload = {
             kode: document.getElementById('input-kode').value.trim(),
             nama: document.getElementById('input-nama').value.trim(),
@@ -247,8 +288,10 @@
         if (label) label.textContent = 'Menyimpan...';
 
         try {
-            const res = await fetch(apiUrl('/panel/kota'), {
-                method: 'POST',
+            const endpoint = isEdit ? `/panel/kota/${state.editingId}` : '/panel/kota';
+            const method = isEdit ? 'PUT' : 'POST';
+            const res = await fetch(apiUrl(endpoint), {
+                method,
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
                 body: JSON.stringify(payload),
             });
@@ -281,14 +324,14 @@
             closeModal();
             renderStats();
             renderTable();
-            showFeedback('ok', data.message || 'Wilayah berhasil ditambahkan.');
+            showFeedback('ok', data.message || (isEdit ? 'Data wilayah berhasil diperbarui.' : 'Wilayah berhasil ditambahkan.'));
         } catch (err) {
             const box = document.getElementById('error-modal-umum');
             if (box) { box.hidden = false; box.textContent = 'Koneksi gagal. Coba lagi.'; }
         } finally {
             if (btn) btn.disabled = false;
             if (spinner) spinner.hidden = true;
-            if (label) label.textContent = 'Simpan Wilayah';
+            if (label) label.textContent = state.editingId !== null ? 'Simpan Perubahan' : 'Simpan Wilayah';
         }
     }
 
@@ -305,6 +348,10 @@
                 headers: { Accept: 'application/json' },
             });
             const data = await res.json();
+            if (res.status === 401 && data.redirect) {
+                window.location.href = data.redirect;
+                return;
+            }
             if (data.snapshot) snapshot = data.snapshot;
             renderStats();
             renderTable();
@@ -318,10 +365,45 @@
         }
     }
 
+    function initScrollBehavior() {
+        const header = document.getElementById('site-header');
+        const onScroll = () => header?.classList.toggle('is-scrolled', window.scrollY > 8);
+        onScroll();
+        window.addEventListener('scroll', onScroll, { passive: true });
+
+        const ids = ['ringkasan-admin', 'kelola-wilayah', 'sinkronisasi-data', 'daftar-akun'];
+        const links = [...document.querySelectorAll('[data-nav-target]')];
+        if (typeof window.IntersectionObserver !== 'function') return;
+
+        const ratios = new Map();
+        const obs = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => ratios.set(entry.target.id, entry.isIntersecting ? entry.intersectionRatio : 0));
+            let bestId = null;
+            let bestVal = 0;
+            ids.forEach((id) => {
+                const v = ratios.get(id) || 0;
+                if (v > bestVal) { bestVal = v; bestId = id; }
+            });
+            if (!bestId) return;
+            links.forEach((a) => {
+                const active = a.getAttribute('data-nav-target') === bestId;
+                a.classList.toggle('is-active', active);
+                if (active) a.setAttribute('aria-current', 'location');
+                else a.removeAttribute('aria-current');
+            });
+        }, { rootMargin: '-18% 0px -55% 0px', threshold: [0, 0.25, 0.5] });
+
+        ids.forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) obs.observe(el);
+        });
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
         syncTheme();
         renderStats();
         renderTable();
+        initScrollBehavior();
 
         document.getElementById('btn-tema')?.addEventListener('click', () => {
             const cur = document.documentElement.getAttribute('data-theme') || 'dark';
@@ -333,17 +415,35 @@
 
         const menuBtn = document.getElementById('btn-menu-mobile');
         const drawer = document.getElementById('panel-nav-mobile');
+        const closeDrawer = () => {
+            if (!drawer) return;
+            drawer.hidden = true;
+            drawer.classList.remove('is-open');
+            menuBtn?.setAttribute('aria-expanded', 'false');
+        };
+
         menuBtn?.addEventListener('click', () => {
             const willOpen = drawer.hidden;
             drawer.hidden = !willOpen;
             drawer.classList.toggle('is-open', willOpen);
             menuBtn.setAttribute('aria-expanded', String(willOpen));
         });
+        drawer?.querySelectorAll('a').forEach((link) => link.addEventListener('click', closeDrawer));
 
         ['btn-buka-modal', 'btn-buka-modal-hero', 'btn-buka-modal-mobile'].forEach((id) => {
             document.getElementById(id)?.addEventListener('click', () => {
-                if (drawer && !drawer.hidden) { drawer.hidden = true; drawer.classList.remove('is-open'); }
-                openModal();
+                closeDrawer();
+                openModal(null);
+            });
+        });
+
+        Object.entries(FIELD_MAP).forEach(([k, id]) => {
+            const el = document.getElementById(id);
+            el?.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
+                el.classList.remove('is-invalid');
+                el.removeAttribute('aria-invalid');
+                const err = document.getElementById('err-' + k);
+                if (err) err.textContent = '';
             });
         });
 
@@ -352,8 +452,10 @@
         document.getElementById('modal-tambah-kota')?.addEventListener('click', (e) => {
             if (e.target.id === 'modal-tambah-kota') closeModal();
         });
-        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
-        document.getElementById('form-tambah-kota')?.addEventListener('submit', handleTambahKota);
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') { closeModal(); closeDrawer(); }
+        });
+        document.getElementById('form-tambah-kota')?.addEventListener('submit', handleSimpanKota);
 
         document.getElementById('admin-cari-kota')?.addEventListener('input', (e) => {
             state.query = e.target.value;
@@ -378,34 +480,6 @@
         });
         document.getElementById('btn-admin-kirim-cuaca')?.addEventListener('click', (e) => {
             runAdminPost(e.currentTarget, '/panel/kirim-cuaca', 'Mengirim daftar kota...', 'Kirim Daftar Wilayah ke Layanan Cuaca');
-        });
-
-        document.querySelectorAll('[data-toggle-user]').forEach((btn) => {
-            btn.addEventListener('click', async () => {
-                const uid = Number(btn.getAttribute('data-toggle-user'));
-                btn.disabled = true;
-                try {
-                    const res = await fetch(apiUrl(`/admin/users/${uid}/toggle-aktif`), {
-                        method: 'POST',
-                        headers: { Accept: 'application/json' },
-                    });
-                    const data = await res.json();
-                    if (!res.ok || data.status === 'error') {
-                        throw new Error(data.message || 'Gagal mengubah status akun.');
-                    }
-                    const badge = document.querySelector(`[data-user-status="${uid}"]`);
-                    if (badge) {
-                        badge.className = 'status-pill ' + (data.aktif ? 'status-ok' : 'status-error');
-                        badge.textContent = data.aktif ? 'Aktif' : 'Nonaktif';
-                    }
-                    btn.textContent = data.aktif ? 'Nonaktifkan' : 'Aktifkan';
-                    showFeedback('ok', data.message);
-                } catch (err) {
-                    showFeedback('error', err.message || 'Gagal mengubah status akun.');
-                } finally {
-                    btn.disabled = false;
-                }
-            });
         });
     });
 })();

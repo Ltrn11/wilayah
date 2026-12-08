@@ -12,7 +12,7 @@ class RoleFilter implements FilterInterface
     public function before(RequestInterface $request, $arguments = null)
     {
         $user         = AuthController::penggunaAktif();
-        $requiredRole = is_array($arguments) && isset($arguments[0]) ? strtolower((string) $arguments[0]) : 'auth';
+        $requiredRole = is_array($arguments) && isset($arguments[0]) ? strtolower((string) $arguments[0]) : 'admin';
         $wantsJson    = $this->expectsJson($request);
 
         if ($user === null) {
@@ -21,24 +21,23 @@ class RoleFilter implements FilterInterface
                     ->setStatusCode(401)
                     ->setJSON([
                         'status'   => 'error',
-                        'message'  => 'Sesi tidak ditemukan. Silakan masuk terlebih dahulu.',
+                        'message'  => 'Akses ditolak. Masuk sebagai pengelola terlebih dahulu.',
                         'redirect' => base_url('login'),
                     ]);
             }
 
             return redirect()
                 ->to(base_url('login'))
-                ->with('auth_info', 'Silakan masuk terlebih dahulu untuk mengakses halaman tersebut.');
+                ->with('auth_info', 'Masuk terlebih dahulu untuk mengakses panel pengelola.');
         }
 
-        // Enforce role checked directly from the database record, never from client input.
         if ($requiredRole !== 'auth' && $user['role'] !== $requiredRole) {
             if ($wantsJson) {
                 return service('response')
                     ->setStatusCode(403)
                     ->setJSON([
                         'status'  => 'error',
-                        'message' => 'Akses ditolak (403 Forbidden). Anda tidak memiliki hak akses untuk fitur ini.',
+                        'message' => 'Akses ditolak (403 Forbidden).',
                     ]);
             }
 
@@ -64,8 +63,6 @@ class RoleFilter implements FilterInterface
             return true;
         }
         $path = ltrim($request->getUri()->getPath(), '/');
-        return str_starts_with($path, 'panel/')
-            || str_starts_with($path, 'admin/users/')
-            || str_starts_with($path, 'dashboard/favorit');
+        return str_starts_with($path, 'panel/');
     }
 }

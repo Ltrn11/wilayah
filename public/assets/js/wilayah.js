@@ -603,14 +603,12 @@
         const gempaEl = document.getElementById('konten-gempa-detail');
         const gempaBadge = document.getElementById('gempa-status-badge');
         const gempaWaktu = document.getElementById('gempa-waktu-terima');
-        const hapusBtn = document.getElementById('btn-hapus-kota-aktif');
 
         if (!city) {
             if (focusName) focusName.textContent = 'Belum ada wilayah terpilih';
             if (focusCoord) focusCoord.textContent = '-';
-            if (hapusBtn) hapusBtn.disabled = true;
             if (cuacaEl) {
-                cuacaEl.innerHTML = `<div class="empty-inline"><p>Belum ada data wilayah. Tambahkan wilayah baru atau perbarui data.</p></div>`;
+                cuacaEl.innerHTML = `<div class="empty-inline"><p>Belum ada data wilayah. Perbarui data untuk memuat daftar wilayah.</p></div>`;
             }
             if (gempaEl) {
                 gempaEl.innerHTML = `<div class="empty-inline"><p>Belum ada catatan gempa yang dapat ditampilkan.</p></div>`;
@@ -618,7 +616,6 @@
             return;
         }
 
-        if (hapusBtn) hapusBtn.disabled = false;
         if (focusName) focusName.textContent = `${city.nama} (${city.provinsi})`;
         if (focusCoord) focusCoord.textContent = `${city.kode} · ${formatCoord(city.latitude, city.longitude)}`;
 
@@ -1263,9 +1260,19 @@
         document.getElementById('btn-perbarui-data')?.addEventListener('click', handlePerbaruiData);
 
         ['cari-global', 'cari-mobile', 'filter-katalog'].forEach((id) => {
-            document.getElementById(id)?.addEventListener('input', (e) => {
+            const el = document.getElementById(id);
+            el?.addEventListener('input', (e) => {
                 syncSearchInputs(e.target.value);
             });
+            if (id !== 'filter-katalog') {
+                el?.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (id === 'cari-mobile') setMobileDrawerOpen(false);
+                        document.getElementById('katalog-wilayah')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+                    }
+                });
+            }
         });
 
         document.getElementById('btn-clear-cari-global')?.addEventListener('click', () => {

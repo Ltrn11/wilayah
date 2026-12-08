@@ -5,27 +5,17 @@ use CodeIgniter\Router\RouteCollection;
 /** @var RouteCollection $routes */
 $routes->get('/', 'Home::index');
 
-// Satu halaman login untuk semua role dan pendaftaran khusus konsumen.
+// Autentikasi pengelola (hanya akun admin terdaftar di database, tanpa pendaftaran publik).
 $routes->get('login', 'AuthController::formLogin');
 $routes->post('login', 'AuthController::prosesLogin');
-$routes->get('register', 'AuthController::formRegister');
-$routes->post('register', 'AuthController::prosesRegister');
 $routes->post('logout', 'AuthController::logout');
 
-// Dashboard dan manajemen khusus Admin (dilindungi middleware role:admin).
+// Halaman pengelolaan khusus admin (tersembunyi dari navbar publik, dilindungi role:admin).
 $routes->group('admin', ['filter' => 'role:admin'], function ($routes) {
     $routes->get('/', 'AdminController::index');
-    $routes->post('users/(:num)/toggle-aktif', 'AdminController::toggleAktifUser/$1');
 });
 
-// Dashboard dan pantauan pribadi khusus Konsumen (dilindungi middleware role:konsumen).
-$routes->group('dashboard', ['filter' => 'role:konsumen'], function ($routes) {
-    $routes->get('/', 'KonsumenController::index');
-    $routes->post('favorit', 'KonsumenController::tambahFavorit');
-    $routes->delete('favorit/(:num)', 'KonsumenController::hapusFavorit/$1');
-});
-
-// Endpoint data publik dan aksi pengelolaan wilayah khusus Admin.
+// Endpoint data publik dan aksi tulis khusus admin.
 $routes->group('panel', function ($routes) {
     $routes->get('data', 'Home::dataLengkap');
     $routes->post('perbarui', 'Home::perbaruiDariLayanan');
@@ -33,6 +23,8 @@ $routes->group('panel', function ($routes) {
     $routes->post('sinkron', 'Home::aksiSinkron', ['filter' => 'role:admin']);
     $routes->post('kirim-cuaca', 'Home::aksiKirimCuaca', ['filter' => 'role:admin']);
     $routes->post('kota', 'Home::tambahKota', ['filter' => 'role:admin']);
+    $routes->put('kota/(:num)', 'Home::ubahKota/$1', ['filter' => 'role:admin']);
+    $routes->post('kota/(:num)', 'Home::ubahKota/$1', ['filter' => 'role:admin']);
     $routes->delete('kota/(:num)', 'Home::hapusKota/$1', ['filter' => 'role:admin']);
 });
 
