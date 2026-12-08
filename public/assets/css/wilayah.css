@@ -484,9 +484,26 @@ code {
 
 .theme-label,
 .btn.header-add-btn,
-.btn.header-admin-btn,
-.btn.header-logout-btn {
+.btn.header-auth-btn,
+.header-auth-form {
     display: none;
+}
+
+.logout-form {
+    margin: 0;
+    display: inline-flex;
+}
+
+.mobile-auth-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+
+.mobile-auth-row .btn,
+.mobile-auth-row .logout-form,
+.mobile-auth-row .logout-form .btn {
+    width: 100%;
 }
 
 #btn-tema {
@@ -979,6 +996,152 @@ code {
     background: var(--error-tint);
     border-color: var(--error-border);
     color: var(--error);
+}
+
+.alert-ok {
+    background: var(--ok-tint);
+    border-color: var(--ok-border);
+    color: var(--ok);
+}
+
+.alert-info {
+    background: var(--accent-tint);
+    border-color: var(--accent);
+    color: var(--accent-text);
+}
+
+.auth-body {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+}
+
+.auth-main {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1rem;
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 440px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 1.65rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.15rem;
+    box-shadow: var(--shadow-lift);
+}
+
+.auth-card-wide {
+    max-width: 560px;
+}
+
+.auth-head {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.auth-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.35rem, 2.5vw, 1.65rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+
+.auth-submit {
+    width: 100%;
+    margin-top: 0.25rem;
+}
+
+.auth-switch {
+    margin: 0;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--border-subtle);
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    text-align: center;
+}
+
+.auth-switch a {
+    color: var(--accent-text);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.auth-switch a:hover {
+    text-decoration: underline;
+}
+
+.forbidden-card {
+    max-width: 480px;
+    align-items: flex-start;
+}
+
+.dash-top-row {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.dash-title {
+    margin-top: 0.6rem;
+}
+
+.dash-stat-grid {
+    margin: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.85rem;
+}
+
+.dash-stat-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 1rem 1.1rem;
+}
+
+.dash-stat-card dt {
+    font-size: 0.76rem;
+    color: var(--text-muted);
+    margin-bottom: 0.3rem;
+}
+
+.dash-stat-card dd {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.favorite-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.9rem;
+}
+
+.fav-note {
+    margin: 0.35rem 0 0;
+    font-size: 0.83rem;
+    color: var(--text-secondary);
+}
+
+.fav-form-panel {
+    max-width: 820px;
 }
 
 .telemetry-panel .alert-banner {
@@ -2026,15 +2189,17 @@ code {
     }
 
     .btn.header-add-btn,
-    .btn.header-admin-btn,
-    .btn.header-logout-btn {
+    .btn.header-auth-btn,
+    .header-auth-form {
         display: inline-flex;
     }
 
-    .btn.mobile-add-btn,
-    .btn.mobile-admin-btn,
-    .btn.mobile-logout-btn {
-        display: none;
+    .dash-stat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .favorite-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .header-search {
@@ -2154,6 +2319,24 @@ code {
     .catalog-grid {
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 1rem;
+    }
+
+    .dash-top-row {
+        flex-direction: row;
+        align-items: flex-end;
+        justify-content: space-between;
+    }
+
+    .dash-stat-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .dash-stat-grid-3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .favorite-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
 

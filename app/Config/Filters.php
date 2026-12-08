@@ -36,6 +36,7 @@ class Filters extends BaseFilters
         'performance'   => PerformanceMetrics::class,
         'apikey'        => \App\Filters\ApiKeyFilter::class,
         'adminauth'     => \App\Filters\AdminAuthFilter::class,
+        'role'          => \App\Filters\RoleFilter::class,
     ];
 
     /**

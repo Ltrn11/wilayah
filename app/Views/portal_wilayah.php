@@ -2,8 +2,8 @@
 /** @var array<string, mixed> $snapshot */
 $statusLayanan = $snapshot['status_layanan'];
 $stats         = $snapshot['statistik'];
-$adminInfo     = $snapshot['admin'] ?? ['logged_in' => false, 'username' => null, 'nama' => null];
-$isAdmin       = ! empty($adminInfo['logged_in']);
+$pengguna      = $snapshot['pengguna'] ?? ['logged_in' => false, 'nama' => null, 'username' => null, 'role' => null, 'dashboard_url' => null];
+$sudahMasuk    = ! empty($pengguna['logged_in']);
 $batasKm       = (int) ($snapshot['batas_km'] ?? 500);
 $perProv       = $stats['per_provinsi'] ?? [];
 $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
@@ -30,7 +30,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></noscript>
-    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=8') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=9') ?>">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 </head>
 <body>
@@ -38,7 +38,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
 
     <header class="site-header" id="site-header">
         <div class="container header-inner">
-            <a class="brand" href="#konten-utama">
+            <a class="brand" href="<?= base_url('/') ?>">
                 <span class="brand-mark" aria-hidden="true">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
                         <circle cx="12" cy="12" r="9"></circle>
@@ -85,30 +85,17 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                     <span id="label-tema" class="theme-label">Terang</span>
                 </button>
 
-                <button type="button" id="btn-masuk-admin" class="btn btn-secondary header-admin-btn"<?= $isAdmin ? ' hidden' : '' ?>>
-                    <svg class="btn-icon-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <rect x="4" y="11" width="16" height="10" rx="2"></rect>
-                        <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
-                    </svg>
-                    <span>Masuk Admin</span>
-                </button>
-
-                <button type="button" id="btn-buka-modal" class="btn btn-primary header-add-btn"<?= $isAdmin ? '' : ' hidden' ?>>
-                    <svg class="btn-icon-svg icon-plus" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                        <line x1="12" y1="5" x2="12" y2="19"></line>
-                        <line x1="5" y1="12" x2="19" y2="12"></line>
-                    </svg>
-                    <span>Tambah Wilayah</span>
-                </button>
-
-                <button type="button" id="btn-keluar-admin" class="btn btn-ghost header-logout-btn"<?= $isAdmin ? '' : ' hidden' ?> aria-label="Keluar dari mode admin">
-                    <svg class="btn-icon-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-                        <polyline points="16 17 21 12 16 7"></polyline>
-                        <line x1="21" y1="12" x2="9" y2="12"></line>
-                    </svg>
-                    <span>Keluar</span>
-                </button>
+                <?php if ($sudahMasuk): ?>
+                    <a href="<?= esc($pengguna['dashboard_url']) ?>" class="btn btn-primary header-auth-btn">
+                        Dashboard
+                    </a>
+                    <form action="<?= base_url('logout') ?>" method="post" class="logout-form header-auth-form">
+                        <button type="submit" class="btn btn-ghost">Keluar</button>
+                    </form>
+                <?php else: ?>
+                    <a href="<?= base_url('login') ?>" class="btn btn-ghost header-auth-btn">Masuk</a>
+                    <a href="<?= base_url('register') ?>" class="btn btn-primary header-auth-btn">Daftar</a>
+                <?php endif; ?>
 
                 <button type="button" id="btn-menu-mobile" class="btn btn-ghost menu-toggle" aria-expanded="false" aria-controls="panel-nav-mobile">
                     <svg class="icon-menu" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -137,29 +124,17 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                     <a href="#komparasi-wilayah" data-nav-target="komparasi-wilayah">Komparasi</a>
                     <a href="#katalog-wilayah" data-nav-target="katalog-wilayah">Katalog Daerah</a>
                 </nav>
-                <div id="mobile-admin-bar" class="mobile-admin-bar"<?= $isAdmin ? '' : ' hidden' ?>>
-                    <span class="status-pill status-active-tag">
-                        <span class="status-dot" aria-hidden="true"></span>
-                        <span id="mobile-admin-label">Admin: <?= esc($adminInfo['username'] ?? '') ?></span>
-                    </span>
+                <div class="mobile-auth-row">
+                    <?php if ($sudahMasuk): ?>
+                        <a href="<?= esc($pengguna['dashboard_url']) ?>" class="btn btn-primary">Dashboard</a>
+                        <form action="<?= base_url('logout') ?>" method="post" class="logout-form">
+                            <button type="submit" class="btn btn-ghost">Keluar</button>
+                        </form>
+                    <?php else: ?>
+                        <a href="<?= base_url('login') ?>" class="btn btn-secondary">Masuk</a>
+                        <a href="<?= base_url('register') ?>" class="btn btn-primary">Daftar</a>
+                    <?php endif; ?>
                 </div>
-                <button type="button" id="btn-masuk-admin-mobile" class="btn btn-secondary mobile-admin-btn"<?= $isAdmin ? ' hidden' : '' ?>>
-                    <svg class="btn-icon-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <rect x="4" y="11" width="16" height="10" rx="2"></rect>
-                        <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
-                    </svg>
-                    <span>Masuk Admin</span>
-                </button>
-                <button type="button" id="btn-buka-modal-mobile" class="btn btn-primary mobile-add-btn"<?= $isAdmin ? '' : ' hidden' ?>>
-                    <svg class="btn-icon-svg icon-plus" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                        <line x1="12" y1="5" x2="12" y2="19"></line>
-                        <line x1="5" y1="12" x2="19" y2="12"></line>
-                    </svg>
-                    <span>Tambah Wilayah Baru</span>
-                </button>
-                <button type="button" id="btn-keluar-admin-mobile" class="btn btn-ghost mobile-logout-btn"<?= $isAdmin ? '' : ' hidden' ?>>
-                    <span>Keluar Mode Admin</span>
-                </button>
             </div>
         </div>
     </header>
@@ -194,11 +169,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                             <span class="status-dot" aria-hidden="true"></span>
                             <span id="teks-status-layanan"><?= $statusLayanan['siap'] ? 'Pantauan Aktif' : 'Data Belum Tersedia' ?></span>
                         </span>
-                        <span class="mono-meta" id="teks-cakupan-header">Aceh, Sumut &amp; Sumbar</span>
-                        <span class="status-pill status-active-tag" id="badge-mode-admin"<?= $isAdmin ? '' : ' hidden' ?>>
-                            <span class="status-dot" aria-hidden="true"></span>
-                            <span id="teks-mode-admin">Admin: <?= esc($adminInfo['username'] ?? '') ?></span>
-                        </span>
+                        <span class="mono-meta">Aceh, Sumut &amp; Sumbar</span>
                     </div>
 
                     <?php if (! $statusLayanan['siap']): ?>
@@ -360,7 +331,6 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                         <div class="panel-footer">
                             <button type="button" id="btn-set-komparasi-a" class="btn btn-secondary btn-sm">Bandingkan sbg A</button>
                             <button type="button" id="btn-set-komparasi-b" class="btn btn-ghost btn-sm">Bandingkan sbg B</button>
-                            <button type="button" id="btn-hapus-kota-aktif" class="btn btn-danger-ghost btn-sm"<?= $isAdmin ? '' : ' hidden' ?>>Hapus</button>
                         </div>
                     </article>
 
@@ -536,131 +506,10 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
         </div>
     </footer>
 
-    <div id="modal-tambah-kota" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="judul-modal-kota" hidden>
-        <div class="modal-card">
-            <div class="modal-header">
-                <div>
-                    <h2 id="judul-modal-kota" class="modal-title">Tambah Kabupaten / Kota</h2>
-                    <p class="section-desc">Masukkan identitas wilayah beserta koordinat geografisnya.</p>
-                </div>
-                <button type="button" id="btn-tutup-modal" class="btn btn-ghost btn-icon btn-close-modal" aria-label="Tutup dialog tambah wilayah">
-                    <svg class="icon-close" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                </button>
-            </div>
-
-            <form id="form-tambah-kota" class="modal-form" novalidate>
-                <div id="error-modal-umum" class="alert-banner alert-error" role="alert" hidden></div>
-
-                <div class="field-row">
-                    <div class="field-group">
-                        <label for="input-kode">Kode Wilayah</label>
-                        <input id="input-kode" name="kode" type="text" maxlength="10" class="text-input mono-val" placeholder="Contoh: 1299" aria-describedby="err-kode" required>
-                        <span class="field-error" id="err-kode" role="alert"></span>
-                    </div>
-                    <div class="field-group">
-                        <label for="input-provinsi">Provinsi</label>
-                        <select id="input-provinsi" name="provinsi" class="select-control" aria-describedby="err-provinsi" required>
-                            <option value="ACEH">ACEH</option>
-                            <option value="SUMATERA UTARA" selected>SUMATERA UTARA</option>
-                            <option value="SUMATERA BARAT">SUMATERA BARAT</option>
-                        </select>
-                        <span class="field-error" id="err-provinsi" role="alert"></span>
-                    </div>
-                </div>
-
-                <div class="field-group">
-                    <label for="input-nama">Nama Kabupaten / Kota</label>
-                    <input id="input-nama" name="nama" type="text" maxlength="100" class="text-input" placeholder="Contoh: KOTA MEDAN BARU" aria-describedby="err-nama" required>
-                    <span class="field-error" id="err-nama" role="alert"></span>
-                </div>
-
-                <div class="field-row">
-                    <div class="field-group">
-                        <label for="input-lat">Garis Lintang (Latitude)</label>
-                        <input id="input-lat" name="latitude" type="number" step="0.0001" class="text-input mono-val" placeholder="Contoh: 3.5952" aria-describedby="err-latitude" required>
-                        <span class="field-error" id="err-latitude" role="alert"></span>
-                    </div>
-                    <div class="field-group">
-                        <label for="input-lon">Garis Bujur (Longitude)</label>
-                        <input id="input-lon" name="longitude" type="number" step="0.0001" class="text-input mono-val" placeholder="Contoh: 98.6722" aria-describedby="err-longitude" required>
-                        <span class="field-error" id="err-longitude" role="alert"></span>
-                    </div>
-                </div>
-
-                <div class="modal-actions">
-                    <button type="button" id="btn-batal-modal" class="btn btn-ghost">Batal</button>
-                    <button type="submit" id="btn-simpan-kota" class="btn btn-primary">
-                        <span class="btn-spinner" aria-hidden="true" hidden></span>
-                        <span class="btn-label">Simpan Wilayah</span>
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <div id="modal-login-admin" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="judul-modal-login" hidden>
-        <div class="modal-card modal-card-sm">
-            <div class="modal-header">
-                <div>
-                    <h2 id="judul-modal-login" class="modal-title">Masuk Pengurus</h2>
-                    <p class="section-desc">Khusus admin terdaftar untuk menambah atau menghapus data wilayah.</p>
-                </div>
-                <button type="button" id="btn-tutup-login" class="btn btn-ghost btn-icon btn-close-modal" aria-label="Tutup dialog masuk admin">
-                    <svg class="icon-close" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                </button>
-            </div>
-
-            <form id="form-login-admin" class="modal-form" novalidate>
-                <div id="error-login-umum" class="alert-banner alert-error" role="alert" hidden></div>
-
-                <div class="field-group">
-                    <label for="login-username">Username</label>
-                    <input id="login-username" name="username" type="text" maxlength="50" class="text-input" placeholder="Masukkan username admin" autocomplete="username" aria-describedby="err-login-username" required>
-                    <span class="field-error" id="err-login-username" role="alert"></span>
-                </div>
-
-                <div class="field-group">
-                    <label for="login-password">Kata Sandi</label>
-                    <div class="password-input-wrap">
-                        <input id="login-password" name="password" type="password" maxlength="100" class="text-input" placeholder="Masukkan kata sandi" autocomplete="current-password" aria-describedby="err-login-password" required>
-                        <button type="button" id="btn-toggle-password" class="password-toggle" aria-label="Tampilkan kata sandi" aria-pressed="false">
-                            <svg id="ikon-pass-lihat" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"></path>
-                                <circle cx="12" cy="12" r="3"></circle>
-                            </svg>
-                            <svg id="ikon-pass-sembunyi" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" hidden>
-                                <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.77 21.77 0 0 1 5.06-5.94"></path>
-                                <path d="M9.9 4.24A10.94 10.94 0 0 1 12 5c7 0 11 7 11 7a21.8 21.8 0 0 1-3.17 4.49"></path>
-                                <line x1="1" y1="1" x2="23" y2="23"></line>
-                            </svg>
-                        </button>
-                    </div>
-                    <span class="field-error" id="err-login-password" role="alert"></span>
-                </div>
-
-                <p class="auth-note">Akun pengurus hanya didaftarkan oleh pengelola sistem. Pengunjung umum dapat memantau peta, cuaca, dan gempa tanpa masuk.</p>
-
-                <div class="modal-actions">
-                    <button type="button" id="btn-batal-login" class="btn btn-ghost">Batal</button>
-                    <button type="submit" id="btn-submit-login" class="btn btn-primary">
-                        <span class="btn-spinner" aria-hidden="true" hidden></span>
-                        <span class="btn-label">Masuk</span>
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-
     <script id="initial-snapshot" type="application/json"><?= $jsonAwal ?></script>
     <script>
         window.WILAYAH_BASE_URL = <?= json_encode(rtrim(base_url('/'), '/')) ?>;
     </script>
-    <script src="<?= base_url('assets/js/wilayah.js?v=6') ?>" defer></script>
+    <script src="<?= base_url('assets/js/wilayah.js?v=7') ?>" defer></script>
 </body>
 </html>
