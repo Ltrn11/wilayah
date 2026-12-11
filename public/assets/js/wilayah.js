@@ -1223,7 +1223,7 @@
         if (!city) return;
         state.selectedCityId = city.id;
         renderSelectedInspector();
-        flashPanels([...document.querySelectorAll('.telemetry-split .panel')]);
+        flashPanels([...document.querySelectorAll('#grid-pantauan .panel')]);
         renderMapData();
         renderCatalog();
 

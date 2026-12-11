@@ -1493,10 +1493,133 @@ code {
     gap: 0.65rem;
 }
 
-.selector-inline {
+.section-view-end,
+.section-view-page {
+    border-bottom: 0;
+}
+
+.command-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: center;
+}
+
+.command-intro {
     display: flex;
     flex-direction: column;
-    gap: 0.3rem;
+    gap: 0.65rem;
+}
+
+.telemetry-panel {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    overflow: hidden;
+    transition: opacity var(--t-base) var(--ease-out);
+}
+
+.telemetry-panel.is-syncing .metric-num {
+    opacity: 0.45;
+}
+
+.db-status-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.78rem 1.05rem;
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--bg-surface-raised);
+}
+
+.telemetry-panel .alert-banner {
+    margin: 0.75rem 1rem 0;
+}
+
+.telemetry-metrics {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.metric-primary {
+    grid-column: 1 / -1;
+    padding: 0.95rem 1.1rem;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.metric-item {
+    padding: 0.9rem 1.1rem;
+}
+
+.metric-item + .metric-item {
+    border-left: 1px solid var(--border-subtle);
+}
+
+.telemetry-metrics dt {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 0.2rem;
+}
+
+.telemetry-metrics dd {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.18rem;
+}
+
+.map-toolbar {
+    padding: 0.85rem 1.1rem;
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+}
+
+.map-focus-info {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.6rem;
+    font-size: 0.875rem;
+}
+
+.inspector-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.1rem;
+}
+
+.panel-dominant {
+    border-color: var(--border-strong);
+}
+
+.panel.panel-refreshed .panel-body {
+    animation: content-settle var(--t-base) var(--ease-out);
+}
+
+.panel-footer-meta {
+    justify-content: space-between;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    background: var(--bg-surface-raised);
+}
+
+.selector-inline {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+    width: 100%;
+}
+
+.selector-inline .select-control {
+    min-width: 0;
     width: 100%;
 }
 
@@ -1578,10 +1701,10 @@ code {
 }
 
 .reading-big {
-    font-size: clamp(2.4rem, 4vw, 3.25rem);
+    font-size: clamp(2rem, 2.8vw, 2.65rem);
     font-weight: 800;
-    line-height: 1.02;
-    letter-spacing: -0.04em;
+    line-height: 1.04;
+    letter-spacing: -0.035em;
     color: var(--text-primary);
 }
 
@@ -2632,6 +2755,15 @@ code {
         display: block;
     }
 
+    .selector-inline {
+        width: auto;
+    }
+
+    .selector-inline .select-control {
+        min-width: 240px;
+        width: auto;
+    }
+
     .map-stage {
         height: 440px;
     }
@@ -2754,6 +2886,25 @@ code {
         display: none !important;
     }
 
+    .command-grid {
+        grid-template-columns: minmax(0, 1.32fr) minmax(350px, 0.92fr);
+        gap: 2.25rem;
+        align-items: center;
+    }
+
+    .map-toolbar {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.65rem 1.25rem;
+    }
+
+    .inspector-grid {
+        grid-template-columns: 1.05fr 1fr 1fr;
+        gap: 1.25rem;
+    }
+
     .atlas-controls-rail {
         flex-direction: row;
         align-items: center;
@@ -2771,6 +2922,15 @@ code {
         align-items: flex-end;
         justify-content: space-between;
         gap: 1.5rem;
+    }
+
+    .section-head > div:first-child {
+        min-width: 0;
+    }
+
+    .filter-bar {
+        justify-content: flex-end;
+        flex-shrink: 0;
     }
 
     .delta-ledger {

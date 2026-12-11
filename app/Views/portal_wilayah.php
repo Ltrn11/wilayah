@@ -11,7 +11,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WilayahSumatera | Atlas Wilayah, Cuaca &amp; Gempa</title>
+    <title>WilayahSumatera | Informasi Wilayah, Cuaca &amp; Gempa</title>
     <link rel="icon" type="image/svg+xml" href="<?= base_url('favicon.svg?v=1') ?>">
     <link rel="shortcut icon" href="<?= base_url('favicon.ico?v=2') ?>">
     <meta name="description" content="Portal informasi kabupaten dan kota di Aceh, Sumatera Utara, dan Sumatera Barat lengkap dengan peta sebaran, kondisi cuaca terkini, dan catatan gempa.">
@@ -30,7 +30,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></noscript>
-    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=17') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=18') ?>">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 </head>
 <body>
@@ -47,16 +47,9 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                 </span>
                 <span class="brand-text">
                     <span class="brand-name">Wilayah<span class="brand-accent">Sumatera</span></span>
-                    <span class="brand-sub">Atlas Geografis, Cuaca &amp; Seismik</span>
+                    <span class="brand-sub">Portal Wilayah, Cuaca &amp; Gempa</span>
                 </span>
             </a>
-
-            <nav class="primary-nav" aria-label="Navigasi utama">
-                <a href="#peta" class="nav-link is-active" data-nav-target="peta" aria-current="page">Peta Wilayah</a>
-                <a href="#pantauan" class="nav-link" data-nav-target="pantauan">Pantauan</a>
-                <a href="#komparasi" class="nav-link" data-nav-target="komparasi">Komparasi</a>
-                <a href="#katalog" class="nav-link" data-nav-target="katalog">Katalog Daerah</a>
-            </nav>
 
             <div class="header-search">
                 <label class="sr-only" for="cari-global">Cari kabupaten, kota, kode wilayah, atau provinsi</label>
@@ -72,6 +65,13 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                     </svg>
                 </button>
             </div>
+
+            <nav class="primary-nav" aria-label="Navigasi utama">
+                <a href="#peta" class="nav-link is-active" data-nav-target="peta" aria-current="page">Peta Wilayah</a>
+                <a href="#pantauan" class="nav-link" data-nav-target="pantauan">Pantauan</a>
+                <a href="#komparasi" class="nav-link" data-nav-target="komparasi">Komparasi</a>
+                <a href="#katalog" class="nav-link" data-nav-target="katalog">Katalog Daerah</a>
+            </nav>
 
             <div class="header-actions">
                 <button type="button" id="btn-tema" class="btn btn-ghost" aria-pressed="false" aria-label="Ubah ke mode terang">
@@ -131,28 +131,13 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
         </div>
 
         <div class="portal-view" data-view="peta">
-            <section class="atlas-masthead" aria-labelledby="judul-halaman">
-                <div class="container atlas-masthead-grid">
-                    <div class="atlas-intro">
-                        <div class="atlas-status-line">
-                            <span class="status-pill <?= $statusLayanan['siap'] ? 'status-ok' : 'status-error' ?>" id="badge-status-layanan">
-                                <span class="status-dot" aria-hidden="true"></span>
-                                <span id="teks-status-layanan"><?= $statusLayanan['siap'] ? 'Pantauan Aktif' : 'Data Belum Tersedia' ?></span>
-                            </span>
-                            <span class="coord-note">Aceh &middot; Sumatera Utara &middot; Sumatera Barat</span>
-                        </div>
-
+            <section class="section-command" aria-labelledby="judul-halaman">
+                <div class="container command-grid">
+                    <div class="command-intro">
                         <h1 id="judul-halaman" class="page-title">Portal Wilayah Sumatera</h1>
                         <p class="page-lead">
-                            Peta geografis kabupaten dan kota di bagian utara Sumatera, terhubung langsung dengan laporan cuaca Open-Meteo dan aktivitas gempa BMKG.
+                            Pantau informasi kabupaten dan kota di Aceh, Sumatera Utara, dan Sumatera Barat lengkap dengan sebaran koordinat, kondisi cuaca terbaru, dan catatan gempa di sekitarnya.
                         </p>
-
-                        <?php if (! $statusLayanan['siap']): ?>
-                            <div class="alert-banner alert-error" role="alert">
-                                <?= esc($statusLayanan['pesan']) ?>
-                            </div>
-                        <?php endif; ?>
-
                         <div class="command-actions">
                             <button type="button" id="btn-perbarui-data" class="btn btn-primary">
                                 <svg class="btn-icon-svg icon-refresh" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -169,9 +154,23 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                         </div>
                     </div>
 
-                    <aside class="observatory-strip" id="panel-ringkasan-utama" aria-label="Ringkasan cakupan wilayah">
-                        <dl class="observatory-metrics">
-                            <div class="obs-metric">
+                    <aside class="telemetry-panel" id="panel-ringkasan-utama" aria-label="Ringkasan cakupan wilayah">
+                        <div class="db-status-row">
+                            <span class="status-pill <?= $statusLayanan['siap'] ? 'status-ok' : 'status-error' ?>" id="badge-status-layanan">
+                                <span class="status-dot" aria-hidden="true"></span>
+                                <span id="teks-status-layanan"><?= $statusLayanan['siap'] ? 'Pantauan Aktif' : 'Data Belum Tersedia' ?></span>
+                            </span>
+                            <span class="mono-meta">Aceh, Sumatera Utara &amp; Sumatera Barat</span>
+                        </div>
+
+                        <?php if (! $statusLayanan['siap']): ?>
+                            <div class="alert-banner alert-error" role="alert">
+                                <?= esc($statusLayanan['pesan']) ?>
+                            </div>
+                        <?php endif; ?>
+
+                        <dl class="telemetry-metrics">
+                            <div class="metric-primary">
                                 <dt>Kabupaten &amp; Kota</dt>
                                 <dd>
                                     <span class="metric-num" id="stat-total-kota"><?= (int) $stats['total_kota'] ?></span>
@@ -180,14 +179,14 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                                     </span>
                                 </dd>
                             </div>
-                            <div class="obs-metric">
+                            <div class="metric-item">
                                 <dt>Laporan Cuaca</dt>
                                 <dd>
                                     <span class="metric-num" id="stat-total-cuaca"><?= (int) $stats['total_rekam_cuaca'] ?></span>
                                     <span class="metric-note" id="stat-kota-cuaca"><?= (int) $stats['kota_dengan_cuaca'] ?> daerah terpantau</span>
                                 </dd>
                             </div>
-                            <div class="obs-metric">
+                            <div class="metric-item">
                                 <dt>Catatan Gempa</dt>
                                 <dd>
                                     <span class="metric-num metric-seismic" id="stat-total-gempa"><?= (int) $stats['total_gempa'] ?></span>
@@ -201,10 +200,13 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                 </div>
             </section>
 
-            <section id="peta-wilayah" class="atlas-workspace" aria-labelledby="heading-peta">
+            <section id="peta-wilayah" class="section-band section-view-end" aria-labelledby="heading-peta">
                 <div class="container">
-                    <div class="atlas-controls-rail">
-                        <h2 id="heading-peta" class="sr-only">Peta Interaktif Wilayah Sumatera</h2>
+                    <div class="section-head">
+                        <div>
+                            <h2 id="heading-peta" class="section-title">Peta Interaktif Wilayah Sumatera</h2>
+                            <p class="section-desc">Pilih provinsi atau klik titik lokasi pada peta untuk melihat kondisi cuaca terkini dan jarak dari episenter gempa.</p>
+                        </div>
                         <div class="filter-bar" role="group" aria-label="Filter provinsi pada peta">
                             <button type="button" class="chip chip-active" data-prov-filter="ALL" aria-pressed="true">
                                 Semua (<span id="count-all"><?= (int) $stats['total_kota'] ?></span>)
@@ -219,23 +221,31 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                                 Sumatera Barat (<span id="count-sumbar"><?= (int) ($perProv['SUMATERA BARAT'] ?? 0) ?></span>)
                             </button>
                         </div>
-
-                        <div class="map-legend">
-                            <span class="legend-item"><span class="legend-swatch swatch-city" aria-hidden="true"></span>Wilayah</span>
-                            <span class="legend-item"><span class="legend-swatch swatch-weather" aria-hidden="true"></span>Cuaca</span>
-                            <span class="legend-item"><span class="legend-swatch swatch-quake" aria-hidden="true"></span>Titik Gempa</span>
-                            <div class="view-switch" role="group" aria-label="Jenis lapisan peta">
-                                <button type="button" id="btn-layer-peta" class="chip chip-active" aria-pressed="true">Peta</button>
-                                <button type="button" id="btn-layer-satelit" class="chip" aria-pressed="false">Satelit</button>
-                            </div>
-                            <label class="toggle-inline" for="cek-radius-cakupan">
-                                <input id="cek-radius-cakupan" type="checkbox" checked>
-                                <span>Radius &amp; Garis Jarak</span>
-                            </label>
-                        </div>
                     </div>
 
                     <div class="map-shell">
+                        <div class="map-toolbar">
+                            <div class="map-focus-info">
+                                <span class="mono-label">Lokasi dipilih:</span>
+                                <strong id="peta-fokus-nama">Memuat data wilayah...</strong>
+                                <span class="code-chip" id="peta-fokus-koordinat">-</span>
+                                <button type="button" id="btn-buka-pantauan" class="btn btn-secondary btn-sm">Lihat Pantauan</button>
+                            </div>
+                            <div class="map-legend">
+                                <span class="legend-item"><span class="legend-swatch swatch-city" aria-hidden="true"></span>Wilayah</span>
+                                <span class="legend-item"><span class="legend-swatch swatch-weather" aria-hidden="true"></span>Cuaca</span>
+                                <span class="legend-item"><span class="legend-swatch swatch-quake" aria-hidden="true"></span>Titik Gempa</span>
+                                <div class="view-switch" role="group" aria-label="Jenis lapisan peta">
+                                    <button type="button" id="btn-layer-peta" class="chip chip-active" aria-pressed="true">Peta</button>
+                                    <button type="button" id="btn-layer-satelit" class="chip" aria-pressed="false">Satelit</button>
+                                </div>
+                                <label class="toggle-inline" for="cek-radius-cakupan">
+                                    <input id="cek-radius-cakupan" type="checkbox" checked>
+                                    <span>Radius &amp; Garis Jarak</span>
+                                </label>
+                            </div>
+                        </div>
+
                         <div class="map-stage">
                             <span class="map-tick map-tick-tl" aria-hidden="true"></span>
                             <span class="map-tick map-tick-tr" aria-hidden="true"></span>
@@ -265,87 +275,79 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                                 </button>
                             </div>
                         </div>
-
-                        <div class="map-focus-dock">
-                            <div class="map-focus-main">
-                                <span class="focus-kicker">Lokasi dipilih</span>
-                                <strong id="peta-fokus-nama" class="focus-city">Memuat data wilayah...</strong>
-                                <span class="code-chip" id="peta-fokus-koordinat">-</span>
-                            </div>
-                            <div class="map-focus-meta">
-                                <span class="focus-brief" id="peta-fokus-ringkas">Klik titik pada peta untuk memilih wilayah.</span>
-                                <button type="button" id="btn-buka-pantauan" class="btn btn-primary btn-sm">Lihat Pantauan</button>
-                            </div>
-                        </div>
                     </div>
                 </div>
             </section>
         </div>
 
         <div class="portal-view" data-view="pantauan" hidden>
-            <section id="pantauan-terpadu" class="section-view-page" aria-labelledby="heading-pantauan">
+            <section id="pantauan-terpadu" class="section-band section-view-page" aria-labelledby="heading-pantauan">
                 <div class="container">
-                    <div class="dossier-masthead" id="grid-pantauan">
-                        <div class="dossier-identity">
-                            <div class="dossier-eyebrow">
-                                <span class="province-label" id="detail-provinsi">-</span>
-                                <span class="code-chip" id="detail-kode">Kode -</span>
-                            </div>
-                            <h2 id="heading-pantauan" class="sr-only">Pantauan Wilayah Terpilih</h2>
-                            <h3 class="dossier-city-title" id="detail-nama">Pilih wilayah dari peta atau katalog</h3>
-
-                            <dl class="dossier-coords-strip">
-                                <div class="dossier-coord-item">
-                                    <dt>Garis Lintang</dt>
-                                    <dd class="mono-val" id="detail-lat">-</dd>
-                                </div>
-                                <div class="dossier-coord-item">
-                                    <dt>Garis Bujur</dt>
-                                    <dd class="mono-val" id="detail-lon">-</dd>
-                                </div>
-                                <div class="dossier-coord-item">
-                                    <dt>Provinsi</dt>
-                                    <dd id="detail-prov-box">-</dd>
-                                </div>
-                                <div class="dossier-coord-item">
-                                    <dt>Terakhir Diperbarui</dt>
-                                    <dd class="mono-val" id="detail-created">-</dd>
-                                </div>
-                            </dl>
+                    <div class="section-head">
+                        <div>
+                            <h2 id="heading-pantauan" class="section-title">Pantauan Wilayah Terpilih</h2>
+                            <p class="section-desc">Ringkasan profil geografis, laporan cuaca terbaru, serta catatan aktivitas gempa di sekitar daerah yang dipilih.</p>
                         </div>
-
-                        <div class="dossier-controls">
-                            <div class="selector-inline">
-                                <label for="pilih-kota-detail" class="field-kicker">Ganti daerah pantauan</label>
-                                <select id="pilih-kota-detail" class="select-control"></select>
-                            </div>
-                            <div class="dossier-compare-actions">
-                                <button type="button" id="btn-set-komparasi-a" class="btn btn-secondary btn-sm">Bandingkan sebagai A</button>
-                                <button type="button" id="btn-set-komparasi-b" class="btn btn-ghost btn-sm">Bandingkan sebagai B</button>
-                            </div>
+                        <div class="selector-inline">
+                            <label for="pilih-kota-detail" class="field-kicker">Pilih daerah:</label>
+                            <select id="pilih-kota-detail" class="select-control"></select>
                         </div>
                     </div>
 
-                    <div class="telemetry-split">
-                        <article class="telemetry-col panel" aria-labelledby="panel-cuaca-judul">
-                            <div class="telemetry-col-head">
+                    <div class="inspector-grid" id="grid-pantauan">
+                        <article class="panel panel-dominant" aria-labelledby="panel-induk-judul">
+                            <div class="panel-header">
+                                <h3 id="panel-induk-judul" class="col-heading">Profil Wilayah</h3>
+                                <span class="code-chip" id="detail-kode">Kode -</span>
+                            </div>
+                            <div class="panel-body">
+                                <p class="province-label" id="detail-provinsi">-</p>
+                                <h3 class="detail-name" id="detail-nama">Pilih wilayah dari peta atau katalog</h3>
+
+                                <dl class="kv-ledger">
+                                    <div class="kv-row">
+                                        <dt>Garis Lintang</dt>
+                                        <dd class="mono-val" id="detail-lat">-</dd>
+                                    </div>
+                                    <div class="kv-row">
+                                        <dt>Garis Bujur</dt>
+                                        <dd class="mono-val" id="detail-lon">-</dd>
+                                    </div>
+                                    <div class="kv-row">
+                                        <dt>Provinsi</dt>
+                                        <dd id="detail-prov-box">-</dd>
+                                    </div>
+                                    <div class="kv-row">
+                                        <dt>Terakhir Diperbarui</dt>
+                                        <dd class="mono-val" id="detail-created">-</dd>
+                                    </div>
+                                </dl>
+                            </div>
+                            <div class="panel-footer">
+                                <button type="button" id="btn-set-komparasi-a" class="btn btn-secondary btn-sm">Bandingkan sebagai A</button>
+                                <button type="button" id="btn-set-komparasi-b" class="btn btn-ghost btn-sm">Bandingkan sebagai B</button>
+                            </div>
+                        </article>
+
+                        <article class="panel" aria-labelledby="panel-cuaca-judul">
+                            <div class="panel-header">
                                 <h3 id="panel-cuaca-judul" class="col-heading">Cuaca Terkini</h3>
                                 <span class="status-pill status-neutral" id="cuaca-status-badge">Menunggu</span>
                             </div>
-                            <div class="telemetry-col-body panel-body" id="konten-cuaca-detail"></div>
-                            <div class="telemetry-col-foot">
+                            <div class="panel-body" id="konten-cuaca-detail"></div>
+                            <div class="panel-footer panel-footer-meta">
                                 <span>Sumber: Open-Meteo</span>
                                 <span class="mono-meta" id="cuaca-waktu-terima">-</span>
                             </div>
                         </article>
 
-                        <article class="telemetry-col panel" aria-labelledby="panel-gempa-judul">
-                            <div class="telemetry-col-head">
+                        <article class="panel" aria-labelledby="panel-gempa-judul">
+                            <div class="panel-header">
                                 <h3 id="panel-gempa-judul" class="col-heading">Gempa Terdekat</h3>
                                 <span class="status-pill status-neutral" id="gempa-status-badge">Menunggu</span>
                             </div>
-                            <div class="telemetry-col-body panel-body" id="konten-gempa-detail"></div>
-                            <div class="telemetry-col-foot">
+                            <div class="panel-body" id="konten-gempa-detail"></div>
+                            <div class="panel-footer panel-footer-meta">
                                 <span>Sumber: BMKG &middot; Radius &le; <?= $batasKm ?> km</span>
                                 <span class="mono-meta" id="gempa-waktu-terima">-</span>
                             </div>
@@ -381,12 +383,12 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
         </div>
 
         <div class="portal-view" data-view="komparasi" hidden>
-            <section id="komparasi-wilayah" class="section-view-page" aria-labelledby="heading-komparasi">
+            <section id="komparasi-wilayah" class="section-band section-view-page" aria-labelledby="heading-komparasi">
                 <div class="container">
-                    <div class="view-header-split">
-                        <div class="view-header-copy">
-                            <h2 id="heading-komparasi" class="view-title">Komparasi Dua Wilayah</h2>
-                            <p class="section-desc">Bandingkan koordinat, suhu udara, curah hujan, dan jarak terhadap gempa terdekat secara berdampingan.</p>
+                    <div class="section-head">
+                        <div>
+                            <h2 id="heading-komparasi" class="section-title">Komparasi Dua Wilayah</h2>
+                            <p class="section-desc">Bandingkan lokasi geografis, jarak antar daerah, suhu, curah hujan, dan jarak terhadap gempa terdekat secara berdampingan.</p>
                         </div>
                         <div class="compare-controls">
                             <div class="compare-select-group">
@@ -420,11 +422,11 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
         </div>
 
         <div class="portal-view" data-view="katalog" hidden>
-            <section id="katalog-wilayah" class="section-view-page" aria-labelledby="heading-katalog">
+            <section id="katalog-wilayah" class="section-band section-view-page" aria-labelledby="heading-katalog">
                 <div class="container">
-                    <div class="directory-head">
-                        <div class="view-header-copy">
-                            <h2 id="heading-katalog" class="view-title">Katalog Kabupaten &amp; Kota</h2>
+                    <div class="section-head">
+                        <div>
+                            <h2 id="heading-katalog" class="section-title">Katalog Kabupaten &amp; Kota</h2>
                             <p class="section-desc">Menampilkan <strong id="jumlah-hasil-katalog">0</strong> dari <strong id="total-hasil-katalog">0</strong> kabupaten dan kota di Sumatera.</p>
                         </div>
                         <div class="catalog-tools">
@@ -503,10 +505,10 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <footer class="site-footer">
         <div class="container footer-inner">
             <p class="footer-brand">
-                <strong>WilayahSumatera</strong> &middot; Atlas Geografis, Cuaca &amp; Pemantauan Gempa
+                <strong>WilayahSumatera</strong> &middot; Portal Informasi Wilayah, Cuaca, dan Pemantauan Gempa
             </p>
             <p class="footer-meta">
-                Aceh, Sumatera Utara &amp; Sumatera Barat &middot; Data cuaca Open-Meteo &amp; gempa BMKG
+                Cakupan Aceh, Sumatera Utara, dan Sumatera Barat &middot; Data cuaca Open-Meteo &amp; gempa BMKG
             </p>
         </div>
     </footer>
@@ -515,6 +517,6 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <script>
         window.WILAYAH_BASE_URL = <?= json_encode(rtrim(base_url('/'), '/')) ?>;
     </script>
-    <script src="<?= base_url('assets/js/wilayah.js?v=17') ?>" defer></script>
+    <script src="<?= base_url('assets/js/wilayah.js?v=18') ?>" defer></script>
 </body>
 </html>
