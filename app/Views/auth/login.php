@@ -26,7 +26,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
-    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=19') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=20') ?>">
 </head>
 <body class="auth-body">
     <a href="#konten-login" class="skip-link">Langsung ke formulir masuk</a>
