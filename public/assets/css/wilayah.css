@@ -1608,6 +1608,7 @@ code {
     font-size: 0.78rem;
     color: var(--text-muted);
     background: var(--bg-surface-raised);
+    border-radius: 0 0 9px 9px;
 }
 
 .selector-inline {
@@ -1956,7 +1957,7 @@ code {
 }
 
 /* =========================================================
-   VIEW 3: KOMPARASI (Unified Split-Sheet + Open Delta Ledger)
+   VIEW 3: KOMPARASI (Side-by-Side Cards + Delta Cards)
    ========================================================= */
 .compare-controls {
     display: flex;
@@ -1984,20 +1985,14 @@ code {
 .compare-sheet {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    background: var(--bg-surface);
-    border: 1px solid var(--border-subtle);
-    border-radius: 10px;
-    overflow: hidden;
-    margin-bottom: 1.5rem;
+    gap: 1.25rem;
+    margin-bottom: 1.25rem;
 }
 
 .compare-pane {
     display: flex;
     flex-direction: column;
-}
-
-.compare-pane + .compare-pane {
-    border-top: 1px solid var(--border-subtle);
+    overflow: hidden;
 }
 
 /* Functional top edge bars mapping directly to A (teal) and B (terracotta/amber) delta tracks */
@@ -2014,7 +2009,8 @@ code {
 }
 
 .compare-pane-head {
-    padding: 1rem 1.35rem;
+    padding: 0.95rem 1.35rem;
+    min-height: 3.5rem;
     border-bottom: 1px solid var(--border-subtle);
     display: flex;
     align-items: center;
@@ -2078,25 +2074,22 @@ code {
     color: var(--text-primary);
 }
 
-/* Open 4-column Hairline Delta Ledger (no cards inside cards) */
+/* 4-column Delta Summary Cards */
 .delta-ledger {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    background: var(--bg-surface);
-    border: 1px solid var(--border-subtle);
-    border-radius: 10px;
-    overflow: hidden;
+    gap: 0.9rem;
 }
 
 .delta-card {
-    padding: 1.1rem 1.25rem;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    padding: 1.05rem 1.2rem;
     display: flex;
     flex-direction: column;
+    justify-content: space-between;
     gap: 0.55rem;
-}
-
-.delta-card + .delta-card {
-    border-top: 1px solid var(--border-subtle);
 }
 
 .delta-head {
@@ -2445,17 +2438,10 @@ code {
     justify-content: space-between;
 }
 
-.telemetry-split .telemetry-col,
-.compare-sheet .compare-pane {
+.telemetry-split .telemetry-col {
     border-radius: 0;
     background: transparent;
-    border-right: 0;
-    border-bottom: 0;
-    border-left: 0;
-}
-
-.telemetry-split .telemetry-col {
-    border-top: 0;
+    border: 0;
 }
 
 .telemetry-split .telemetry-col + .telemetry-col {
@@ -2506,6 +2492,22 @@ code {
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
+}
+
+.inspector-grid .panel-header {
+    min-height: 3.75rem;
+    align-items: center;
+}
+
+.inspector-grid .panel-header .code-chip {
+    padding: 0.24rem 0.55rem;
+    line-height: 1.25;
+}
+
+.inspector-grid .panel-footer {
+    padding: 0.7rem 1.15rem;
+    min-height: 4.25rem;
+    align-items: center;
 }
 
 .field-row {
@@ -2795,15 +2797,6 @@ code {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .delta-card:nth-child(2) {
-        border-top: 0;
-        border-left: 1px solid var(--border-subtle);
-    }
-
-    .delta-card:nth-child(4) {
-        border-left: 1px solid var(--border-subtle);
-    }
-
     .dash-stat-grid,
     .field-row {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2862,10 +2855,6 @@ code {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .compare-sheet .compare-pane + .compare-pane {
-        border-left: 1px solid var(--border-subtle);
-    }
-
     .compare-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -2901,8 +2890,44 @@ code {
     }
 
     .inspector-grid {
-        grid-template-columns: 1.05fr 1fr 1fr;
+        grid-template-columns: 1.12fr 1fr 1fr;
         gap: 1.25rem;
+    }
+
+    .inspector-grid .panel-header {
+        flex-wrap: nowrap;
+    }
+
+    .inspector-grid .panel-header .col-heading,
+    .inspector-grid .panel-header .status-pill {
+        white-space: nowrap;
+    }
+
+    .inspector-grid .panel-footer {
+        padding: 0.7rem 1rem;
+    }
+
+    .inspector-grid .panel-dominant .panel-footer {
+        flex-wrap: nowrap;
+        gap: 0.45rem;
+    }
+
+    .inspector-grid .panel-dominant .panel-footer .btn-sm {
+        padding: 0.45rem 0.55rem;
+        font-size: 0.77rem;
+        flex: 1 1 auto;
+    }
+
+    .inspector-grid .panel-footer-meta {
+        flex-wrap: nowrap;
+        white-space: nowrap;
+        gap: 0.5rem;
+        font-size: 0.75rem;
+    }
+
+    .inspector-grid .panel-footer-meta .mono-meta {
+        font-size: 0.73rem;
+        flex-shrink: 0;
     }
 
     .atlas-controls-rail {
@@ -2935,11 +2960,6 @@ code {
 
     .delta-ledger {
         grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-
-    .delta-card + .delta-card {
-        border-top: 0;
-        border-left: 1px solid var(--border-subtle);
     }
 
     .catalog-grid {

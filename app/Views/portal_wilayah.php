@@ -30,7 +30,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></noscript>
-    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=18') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=19') ?>">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 </head>
 <body>
@@ -348,7 +348,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                             </div>
                             <div class="panel-body" id="konten-gempa-detail"></div>
                             <div class="panel-footer panel-footer-meta">
-                                <span>Sumber: BMKG &middot; Radius &le; <?= $batasKm ?> km</span>
+                                <span>Sumber: BMKG</span>
                                 <span class="mono-meta" id="gempa-waktu-terima">-</span>
                             </div>
                         </article>
@@ -517,6 +517,6 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <script>
         window.WILAYAH_BASE_URL = <?= json_encode(rtrim(base_url('/'), '/')) ?>;
     </script>
-    <script src="<?= base_url('assets/js/wilayah.js?v=18') ?>" defer></script>
+    <script src="<?= base_url('assets/js/wilayah.js?v=19') ?>" defer></script>
 </body>
 </html>

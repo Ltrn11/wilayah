@@ -812,7 +812,7 @@
 
             gempaBadge.className = 'status-pill ' + (quakeMatch.directMatch ? 'status-seismic' : (inRange ? 'status-ok' : 'status-neutral'));
             gempaBadge.innerHTML = `<span class="status-dot" aria-hidden="true"></span><span>${quakeMatch.directMatch ? 'Lokasi Terdekat' : (inRange ? 'Dalam Radius' : 'Di Luar Radius')}</span>`;
-            gempaWaktu.textContent = formatWaktuWib(q.waktu, { assumeUtc: true, withSeconds: true });
+            gempaWaktu.textContent = formatWaktuWib(q.waktu, { assumeUtc: true, withSeconds: false });
 
             gempaEl.innerHTML = `
                 <div class="reading-hero">
