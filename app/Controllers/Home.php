@@ -558,6 +558,16 @@ class Home extends BaseController
                     $k['riwayat_cuaca'] = $riwayatCuacaPerKota[$kid] ?? [];
                     $k['gempa']         = $gempaPerKota[$kid] ?? [];
 
+                    $terakhirDiperbarui = $k['created_at'] ?? null;
+                    if (! empty($k['cuaca']['waktu'])) {
+                        $terakhirDiperbarui = str_replace('T', ' ', (string) $k['cuaca']['waktu']);
+                    } elseif (! empty($k['cuaca']['created_at'])) {
+                        $terakhirDiperbarui = (string) $k['cuaca']['created_at'];
+                    } elseif (! empty($k['gempa'][0]['created_at'])) {
+                        $terakhirDiperbarui = (string) $k['gempa'][0]['created_at'];
+                    }
+                    $k['terakhir_diperbarui'] = $terakhirDiperbarui;
+
                     $prov = $k['provinsi'];
                     $perProv[$prov] = ($perProv[$prov] ?? 0) + 1;
                 }

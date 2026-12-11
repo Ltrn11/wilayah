@@ -487,6 +487,6 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <script>
         window.WILAYAH_BASE_URL = <?= json_encode(rtrim(base_url('/'), '/')) ?>;
     </script>
-    <script src="<?= base_url('assets/js/wilayah.js?v=12') ?>" defer></script>
+    <script src="<?= base_url('assets/js/wilayah.js?v=13') ?>" defer></script>
 </body>
 </html>

@@ -52,6 +52,16 @@
         return `${Number(lat).toFixed(4)}, ${Number(lon).toFixed(4)}`;
     }
 
+    function getLastUpdatedText(city) {
+        if (!city) return '-';
+        const raw = city.terakhir_diperbarui
+            || (city.cuaca && (city.cuaca.waktu || city.cuaca.created_at))
+            || (city.gempa && city.gempa.length > 0 && (city.gempa[0].created_at || city.gempa[0].waktu))
+            || city.created_at
+            || '-';
+        return String(raw).replace('T', ' ');
+    }
+
     function haversineKm(lat1, lon1, lat2, lon2) {
         const R = 6371;
         const toRad = (deg) => (deg * Math.PI) / 180;
@@ -657,7 +667,7 @@
         document.getElementById('detail-lat').textContent = city.latitude !== null ? Number(city.latitude).toFixed(4) : '-';
         document.getElementById('detail-lon').textContent = city.longitude !== null ? Number(city.longitude).toFixed(4) : '-';
         document.getElementById('detail-prov-box').textContent = city.provinsi;
-        document.getElementById('detail-created').textContent = city.created_at || '-';
+        document.getElementById('detail-created').textContent = getLastUpdatedText(city);
 
         const selDetail = document.getElementById('pilih-kota-detail');
         if (selDetail) selDetail.value = String(city.id);
