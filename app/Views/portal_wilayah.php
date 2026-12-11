@@ -306,8 +306,8 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                             </dl>
                         </div>
                         <div class="panel-footer">
-                            <button type="button" id="btn-set-komparasi-a" class="btn btn-secondary btn-sm">Bandingkan sbg A</button>
-                            <button type="button" id="btn-set-komparasi-b" class="btn btn-ghost btn-sm">Bandingkan sbg B</button>
+                            <button type="button" id="btn-set-komparasi-a" class="btn btn-secondary btn-sm">Bandingkan sebagai A</button>
+                            <button type="button" id="btn-set-komparasi-b" class="btn btn-ghost btn-sm">Bandingkan sebagai B</button>
                         </div>
                     </article>
 
