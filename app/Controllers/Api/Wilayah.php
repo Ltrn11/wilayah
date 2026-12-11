@@ -105,12 +105,33 @@ class Wilayah extends ResourceController
         $n     = 0;
 
         foreach ($input['cuaca'] ?? [] as $c) {
-            $model->insert([
-                'kota_id' => $c['kota_id'],
-                'suhu'    => $c['suhu'] ?? null,
-                'hujan'   => $c['hujan'] ?? null,
-                'waktu'   => $c['waktu'] ?? null,
-            ]);
+            if (! is_array($c) || empty($c['kota_id'])) {
+                continue;
+            }
+
+            $kotaId = (int) $c['kota_id'];
+            $suhu   = isset($c['suhu']) ? (float) $c['suhu'] : null;
+            $hujan  = isset($c['hujan']) ? (float) $c['hujan'] : null;
+            $waktu  = isset($c['waktu']) ? trim((string) $c['waktu']) : null;
+
+            // Cegah duplikasi baris pengamatan untuk kota dan waktu yang sama.
+            $ada = ($waktu !== null && $waktu !== '')
+                ? $model->where('kota_id', $kotaId)->where('waktu', $waktu)->orderBy('id', 'DESC')->first()
+                : null;
+
+            if ($ada) {
+                $model->update($ada['id'], [
+                    'suhu'  => $suhu,
+                    'hujan' => $hujan,
+                ]);
+            } else {
+                $model->insert([
+                    'kota_id' => $kotaId,
+                    'suhu'    => $suhu,
+                    'hujan'   => $hujan,
+                    'waktu'   => $waktu,
+                ]);
+            }
             $n++;
         }
 

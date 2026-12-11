@@ -79,16 +79,23 @@ class Home extends BaseController
 
                 $suhu  = isset($item['suhu']) ? (float) $item['suhu'] : null;
                 $hujan = isset($item['hujan']) ? (float) $item['hujan'] : null;
-                $waktu = isset($item['waktu']) ? (string) $item['waktu'] : null;
+                $waktu = isset($item['waktu']) ? trim((string) $item['waktu']) : null;
 
-                $sudahAda = $cuacaModel->where([
-                    'kota_id' => $kotaId,
-                    'waktu'   => $waktu,
-                    'suhu'    => $suhu,
-                    'hujan'   => $hujan,
-                ])->first();
+                $sudahAda = ($waktu !== null && $waktu !== '')
+                    ? $cuacaModel->where('kota_id', $kotaId)->where('waktu', $waktu)->orderBy('id', 'DESC')->first()
+                    : null;
 
-                if (! $sudahAda) {
+                if ($sudahAda) {
+                    $suhuLama  = $sudahAda['suhu'] !== null ? (float) $sudahAda['suhu'] : null;
+                    $hujanLama = $sudahAda['hujan'] !== null ? (float) $sudahAda['hujan'] : null;
+                    if ($suhuLama !== $suhu || $hujanLama !== $hujan) {
+                        $cuacaModel->update($sudahAda['id'], [
+                            'suhu'  => $suhu,
+                            'hujan' => $hujan,
+                        ]);
+                        $cuacaBaru++;
+                    }
+                } else {
                     $cuacaModel->insert([
                         'kota_id' => $kotaId,
                         'suhu'    => $suhu,
@@ -514,6 +521,7 @@ class Home extends BaseController
 
                 $cuacaTerbaruPerKota = [];
                 $riwayatCuacaPerKota = [];
+                $waktuCuacaTerlihat  = [];
                 foreach ($cuacaList as $c) {
                     $kid  = (int) $c['kota_id'];
                     $item = [
@@ -526,6 +534,13 @@ class Home extends BaseController
                     ];
                     if (! isset($cuacaTerbaruPerKota[$kid])) {
                         $cuacaTerbaruPerKota[$kid] = $item;
+                    }
+                    $kunciWaktu = trim((string) ($c['waktu'] ?? ''));
+                    if ($kunciWaktu !== '') {
+                        if (isset($waktuCuacaTerlihat[$kid][$kunciWaktu])) {
+                            continue;
+                        }
+                        $waktuCuacaTerlihat[$kid][$kunciWaktu] = true;
                     }
                     $riwayatCuacaPerKota[$kid][] = $item;
                 }
