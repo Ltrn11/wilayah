@@ -979,9 +979,9 @@
             if (state.provFilter !== 'ALL' && k.provinsi !== state.provFilter) {
                 return false;
             }
-            if (state.dataFilter === 'weather' && !k.cuaca) return false;
+            if (state.dataFilter === 'rain' && (!k.cuaca || Number(k.cuaca.hujan) <= 0)) return false;
+            if (state.dataFilter === 'clear' && (!k.cuaca || Number(k.cuaca.hujan) > 0)) return false;
             if (state.dataFilter === 'quake' && (!k.gempa || k.gempa.length === 0)) return false;
-            if (state.dataFilter === 'no_weather' && k.cuaca) return false;
 
             if (q !== '') {
                 const hay = `${k.kode} ${k.nama} ${k.provinsi}`.toLowerCase();

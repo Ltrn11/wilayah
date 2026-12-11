@@ -30,7 +30,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></noscript>
-    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=14') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=15') ?>">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 </head>
 <body>
@@ -446,12 +446,12 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                             <option value="SUMATERA UTARA">Sumatera Utara</option>
                             <option value="SUMATERA BARAT">Sumatera Barat</option>
                         </select>
-                        <label class="sr-only" for="filter-status-data">Filter kondisi laporan</label>
+                        <label class="sr-only" for="filter-status-data">Filter kondisi cuaca dan gempa</label>
                         <select id="filter-status-data" class="select-control">
-                            <option value="all">Semua Wilayah</option>
-                            <option value="weather">Memiliki Info Cuaca</option>
-                            <option value="quake">Dekat Titik Gempa</option>
-                            <option value="no_weather">Belum Ada Info Cuaca</option>
+                            <option value="all">Semua Kondisi</option>
+                            <option value="rain">Sedang Hujan</option>
+                            <option value="clear">Tidak Hujan</option>
+                            <option value="quake">Dekat Gempa</option>
                         </select>
                         <div class="view-switch" role="group" aria-label="Mode tampilan katalog">
                             <button type="button" id="btn-view-kartu" class="chip chip-active" aria-pressed="true">Kartu</button>
@@ -481,7 +481,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
 
                 <div id="katalog-kosong" class="empty-box" hidden>
                     <p class="empty-title">Tidak ada wilayah yang cocok dengan pencarian Anda.</p>
-                    <p class="empty-desc">Coba kata kunci lain atau ubah pilihan provinsi untuk melihat seluruh wilayah.</p>
+                    <p class="empty-desc">Coba kata kunci lain atau ubah pilihan provinsi dan kondisi untuk melihat seluruh wilayah.</p>
                     <button type="button" id="btn-reset-filter" class="btn btn-secondary">Tampilkan Semua Wilayah</button>
                 </div>
 
@@ -512,6 +512,6 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <script>
         window.WILAYAH_BASE_URL = <?= json_encode(rtrim(base_url('/'), '/')) ?>;
     </script>
-    <script src="<?= base_url('assets/js/wilayah.js?v=14') ?>" defer></script>
+    <script src="<?= base_url('assets/js/wilayah.js?v=15') ?>" defer></script>
 </body>
 </html>

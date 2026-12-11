@@ -1,5 +1,6 @@
 :root,
 [data-theme="dark"] {
+    color-scheme: dark;
     --bg-canvas: #0e141b;
     --bg-alt: #121922;
     --bg-surface: #161f2a;
@@ -47,6 +48,7 @@
 }
 
 [data-theme="light"] {
+    color-scheme: light;
     --bg-canvas: #f6f7f5;
     --bg-alt: #eef1ef;
     --bg-surface: #ffffff;
@@ -398,6 +400,18 @@ code {
     background-size: 16px 16px;
 }
 
+.select-control option {
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+}
+
+.select-control option:checked {
+    background-color: var(--bg-surface-raised);
+    color: var(--accent-text);
+}
+
 .search-input::placeholder,
 .text-input::placeholder {
     color: var(--text-muted);
@@ -415,6 +429,14 @@ code {
     border-color: var(--accent-text);
     background-color: var(--bg-surface);
     box-shadow: 0 0 0 3px var(--focus-halo);
+}
+
+.search-input:focus-visible,
+.text-input:focus-visible,
+.select-control:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
+    box-shadow: none;
 }
 
 .select-control.is-changed {
