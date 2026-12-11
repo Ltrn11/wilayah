@@ -5,6 +5,8 @@
     --bg-alt: #0f1720;
     --bg-surface: #111a23;
     --bg-surface-raised: #172330;
+    --bg-hover: #1d2c3c;
+    --bg-row-hover: #182534;
     --bg-inset: #080d12;
     --bg-header: rgba(11, 17, 23, 0.88);
     --bg-hud: #111a23;
@@ -52,7 +54,9 @@
     --bg-canvas: #f4f1ea;
     --bg-alt: #ece7dd;
     --bg-surface: #fcfbf8;
-    --bg-surface-raised: #f5f2eb;
+    --bg-surface-raised: #f2ede3;
+    --bg-hover: #e5dfd2;
+    --bg-row-hover: #efeae0;
     --bg-inset: #ebe6dc;
     --bg-header: rgba(244, 241, 234, 0.92);
     --bg-hud: #fcfbf8;
@@ -334,13 +338,17 @@ code {
 }
 
 .primary-nav a:hover {
-    color: var(--text-primary);
-    background: var(--bg-surface-raised);
+    color: var(--accent-text);
+    background: var(--bg-hover);
 }
 
 .primary-nav a:hover::after {
-    transform: scaleX(0.45);
-    opacity: 0.6;
+    transform: scaleX(0.68);
+    opacity: 0.85;
+}
+
+.primary-nav a:active {
+    transform: translateY(1px);
 }
 
 .primary-nav a.is-active {
@@ -400,7 +408,7 @@ code {
 }
 
 .search-clear:hover {
-    background: var(--bg-surface-raised);
+    background: var(--bg-hover);
     color: var(--text-primary);
 }
 
@@ -589,7 +597,7 @@ code {
 }
 
 .mobile-tab-link:hover {
-    background: var(--bg-surface-raised);
+    background: var(--bg-hover);
     color: var(--text-primary);
 }
 
@@ -706,7 +714,7 @@ code {
 }
 
 .btn-secondary:hover:not(:disabled) {
-    background: var(--bg-surface-raised);
+    background: var(--bg-hover);
     border-color: var(--accent-text);
     color: var(--accent-text);
     transform: translateY(-1px);
@@ -719,7 +727,7 @@ code {
 }
 
 .btn-ghost:hover:not(:disabled) {
-    background: var(--bg-surface-raised);
+    background: var(--bg-hover);
     border-color: var(--border-control);
     color: var(--text-primary);
 }
@@ -1138,7 +1146,7 @@ code {
 .chip:hover:not(:disabled) {
     border-color: var(--border-control);
     color: var(--text-primary);
-    background: var(--bg-surface-raised);
+    background: var(--bg-hover);
 }
 
 .chip:active:not(:disabled) {
@@ -1176,7 +1184,7 @@ code {
 }
 
 .view-switch .chip:hover:not(.chip-active) {
-    background: var(--bg-surface);
+    background: var(--bg-hover);
     border-color: transparent;
 }
 
@@ -1236,7 +1244,7 @@ code {
 }
 
 .toggle-inline:hover {
-    background: var(--bg-inset);
+    background: var(--bg-hover);
 }
 
 .toggle-inline input {
@@ -1313,7 +1321,7 @@ code {
 }
 
 .hud-btn:hover {
-    background: var(--bg-surface-raised);
+    background: var(--bg-hover);
     color: var(--accent-text);
 }
 
@@ -1811,7 +1819,7 @@ code {
 }
 
 .data-table tbody tr:hover td {
-    background: var(--bg-surface-raised);
+    background: var(--bg-row-hover);
 }
 
 .data-table tbody tr.is-selected-row td {
@@ -2427,7 +2435,7 @@ code {
 
 .password-toggle:hover {
     color: var(--text-primary);
-    background: var(--bg-surface-raised);
+    background: var(--bg-hover);
 }
 
 .modal-backdrop {
