@@ -497,11 +497,13 @@ class Home extends BaseController
                     ->getResultArray();
 
                 $cuacaList = $db->table('cuaca_kota')
+                    ->orderBy('waktu', 'DESC')
                     ->orderBy('id', 'DESC')
                     ->get()
                     ->getResultArray();
 
                 $gempaList = $db->table('gempa_terdekat')
+                    ->orderBy('waktu', 'DESC')
                     ->orderBy('id', 'DESC')
                     ->get()
                     ->getResultArray();
@@ -511,12 +513,12 @@ class Home extends BaseController
                            g.latitude, g.longitude, g.kota_id, g.jarak_km, g.status, g.created_at,
                            k.kode AS kota_kode, k.nama AS kota, k.provinsi,
                            k.latitude AS kota_lat, k.longitude AS kota_lon,
-                           (SELECT c.suhu  FROM cuaca_kota c WHERE c.kota_id = k.id ORDER BY c.id DESC LIMIT 1) AS suhu,
-                           (SELECT c.hujan FROM cuaca_kota c WHERE c.kota_id = k.id ORDER BY c.id DESC LIMIT 1) AS hujan,
-                           (SELECT c.waktu FROM cuaca_kota c WHERE c.kota_id = k.id ORDER BY c.id DESC LIMIT 1) AS cuaca_waktu
+                           (SELECT c.suhu  FROM cuaca_kota c WHERE c.kota_id = k.id ORDER BY c.waktu DESC, c.id DESC LIMIT 1) AS suhu,
+                           (SELECT c.hujan FROM cuaca_kota c WHERE c.kota_id = k.id ORDER BY c.waktu DESC, c.id DESC LIMIT 1) AS hujan,
+                           (SELECT c.waktu FROM cuaca_kota c WHERE c.kota_id = k.id ORDER BY c.waktu DESC, c.id DESC LIMIT 1) AS cuaca_waktu
                     FROM gempa_terdekat g
                     LEFT JOIN kota k ON k.id = g.kota_id
-                    ORDER BY g.id DESC
+                    ORDER BY g.waktu DESC, g.id DESC
                 ")->getResultArray();
 
                 $cuacaTerbaruPerKota = [];

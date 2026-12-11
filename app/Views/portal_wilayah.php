@@ -331,7 +331,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                         </div>
                         <div class="panel-body" id="konten-cuaca-detail"></div>
                         <div class="panel-footer panel-footer-meta">
-                            <span>Laporan pengamatan cuaca</span>
+                            <span>Sumber: Open-Meteo</span>
                             <span class="mono-meta" id="cuaca-waktu-terima">-</span>
                         </div>
                     </article>
@@ -343,7 +343,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                         </div>
                         <div class="panel-body" id="konten-gempa-detail"></div>
                         <div class="panel-footer panel-footer-meta">
-                            <span>Radius pantauan: &le; <?= $batasKm ?> km</span>
+                            <span>Sumber: BMKG &middot; Radius &le; <?= $batasKm ?> km</span>
                             <span class="mono-meta" id="gempa-waktu-terima">-</span>
                         </div>
                     </article>
@@ -512,6 +512,6 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <script>
         window.WILAYAH_BASE_URL = <?= json_encode(rtrim(base_url('/'), '/')) ?>;
     </script>
-    <script src="<?= base_url('assets/js/wilayah.js?v=15') ?>" defer></script>
+    <script src="<?= base_url('assets/js/wilayah.js?v=16') ?>" defer></script>
 </body>
 </html>

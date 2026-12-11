@@ -65,14 +65,66 @@
         return `${Number(lat).toFixed(4)}, ${Number(lon).toFixed(4)}`;
     }
 
+    const BULAN_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+    function formatWaktuWib(raw, options = {}) {
+        if (!raw) return '-';
+        const { assumeUtc = false, withSeconds = false } = options;
+        const text = String(raw).trim();
+        if (!text || text === '-') return '-';
+
+        let iso = text;
+        if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?$/.test(text)) {
+            const normalized = text.replace(' ', 'T');
+            iso = assumeUtc ? `${normalized}Z` : `${normalized}+07:00`;
+        }
+
+        const dt = new Date(iso);
+        if (Number.isNaN(dt.getTime())) {
+            return text.replace('T', ' ');
+        }
+
+        // Convert UTC epoch to WIB (UTC+7) reliably regardless of client OS timezone.
+        const wib = new Date(dt.getTime() + 7 * 60 * 60 * 1000);
+        const pad = (n) => String(n).padStart(2, '0');
+        const dd = pad(wib.getUTCDate());
+        const mon = BULAN_ID[wib.getUTCMonth()] || '';
+        const yyyy = wib.getUTCFullYear();
+        const hh = pad(wib.getUTCHours());
+        const mm = pad(wib.getUTCMinutes());
+        const ss = pad(wib.getUTCSeconds());
+        return withSeconds
+            ? `${dd} ${mon} ${yyyy}, ${hh}:${mm}:${ss} WIB`
+            : `${dd} ${mon} ${yyyy}, ${hh}:${mm} WIB`;
+    }
+
+    function classifyRain(mm) {
+        if (mm === null || mm === undefined || mm === '') return 'Belum tersedia';
+        const val = Number(mm);
+        if (Number.isNaN(val)) return 'Belum tersedia';
+        if (val <= 0) return 'Tidak ada hujan';
+        if (val < 0.5) return 'Gerimis sangat ringan';
+        if (val < 5) return 'Hujan ringan';
+        if (val < 10) return 'Hujan sedang';
+        return 'Hujan lebat';
+    }
+
     function getLastUpdatedText(city) {
         if (!city) return '-';
-        const raw = city.terakhir_diperbarui
-            || (city.cuaca && (city.cuaca.waktu || city.cuaca.created_at))
-            || (city.gempa && city.gempa.length > 0 && (city.gempa[0].created_at || city.gempa[0].waktu))
-            || city.created_at
-            || '-';
-        return String(raw).replace('T', ' ');
+        if (city.cuaca && city.cuaca.waktu) {
+            return formatWaktuWib(city.cuaca.waktu, { assumeUtc: false });
+        }
+        if (city.cuaca && city.cuaca.created_at) {
+            return formatWaktuWib(city.cuaca.created_at, { assumeUtc: true });
+        }
+        if (city.gempa && city.gempa.length > 0) {
+            const g = city.gempa[0];
+            return formatWaktuWib(g.waktu || g.created_at, { assumeUtc: !g.waktu });
+        }
+        if (city.created_at) {
+            return formatWaktuWib(city.created_at, { assumeUtc: false });
+        }
+        return '-';
     }
 
     function haversineKm(lat1, lon1, lat2, lon2) {
@@ -691,10 +743,12 @@
         if (city.cuaca) {
             cuacaBadge.className = 'status-pill status-ok';
             cuacaBadge.innerHTML = '<span class="status-dot" aria-hidden="true"></span><span>Tersedia</span>';
-            cuacaWaktu.textContent = city.cuaca.created_at || '-';
+            cuacaWaktu.textContent = city.cuaca.created_at
+                ? formatWaktuWib(city.cuaca.created_at, { assumeUtc: true })
+                : '-';
 
             const historyItems = (city.riwayat_cuaca || []).slice(0, 3).map((item) =>
-                `<li><span class="mono-val">${escapeHtml(item.waktu || '-')}</span><span>${item.suhu ?? '-'}&deg;C &middot; ${item.hujan ?? '-'} mm</span></li>`
+                `<li><span class="mono-val">${escapeHtml(formatWaktuWib(item.waktu, { assumeUtc: false }))}</span><span>${item.suhu ?? '-'}&deg;C &middot; ${item.hujan ?? '-'} mm</span></li>`
             ).join('');
 
             cuacaEl.innerHTML = `
@@ -703,7 +757,7 @@
                         <div class="reading-big">${escapeHtml(city.cuaca.suhu)}&deg;C</div>
                         <div class="reading-sub">Curah hujan: <strong>${escapeHtml(city.cuaca.hujan)} mm</strong></div>
                     </div>
-                    <span class="code-chip">${escapeHtml(city.cuaca.waktu || 'Waktu pengamatan')}</span>
+                    <span class="code-chip">${escapeHtml(formatWaktuWib(city.cuaca.waktu, { assumeUtc: false }))}</span>
                 </div>
                 <dl class="detail-facts">
                     <div class="fact-box">
@@ -712,7 +766,7 @@
                     </div>
                     <div class="fact-box">
                         <dt>Kondisi Hujan</dt>
-                        <dd>${Number(city.cuaca.hujan) > 0 ? 'Terdeteksi hujan' : 'Tidak ada hujan'}</dd>
+                        <dd>${escapeHtml(classifyRain(city.cuaca.hujan))}</dd>
                     </div>
                 </dl>
                 ${historyItems ? `<ul class="history-list" aria-label="Riwayat pengamatan cuaca">${historyItems}</ul>` : ''}
@@ -742,7 +796,7 @@
 
             gempaBadge.className = 'status-pill ' + (quakeMatch.directMatch ? 'status-seismic' : (inRange ? 'status-ok' : 'status-neutral'));
             gempaBadge.innerHTML = `<span class="status-dot" aria-hidden="true"></span><span>${quakeMatch.directMatch ? 'Lokasi Terdekat' : (inRange ? 'Dalam Radius' : 'Di Luar Radius')}</span>`;
-            gempaWaktu.textContent = q.waktu || '-';
+            gempaWaktu.textContent = formatWaktuWib(q.waktu, { assumeUtc: true, withSeconds: true });
 
             gempaEl.innerHTML = `
                 <div class="reading-hero">
@@ -755,11 +809,11 @@
                 <dl class="detail-facts">
                     <div class="fact-box">
                         <dt>Waktu Kejadian</dt>
-                        <dd class="mono-val">${escapeHtml(q.waktu)}</dd>
+                        <dd class="mono-val">${escapeHtml(formatWaktuWib(q.waktu, { assumeUtc: true, withSeconds: true }))}</dd>
                     </div>
                     <div class="fact-box">
                         <dt>Status Radius</dt>
-                        <dd>${q.status === 'dalam_cakupan' ? 'Dalam radius pantauan' : 'Di luar radius pantauan'}</dd>
+                        <dd>${inRange ? 'Dalam radius pantauan' : 'Di luar radius pantauan'}</dd>
                     </div>
                     <div class="fact-box">
                         <dt>Titik Episenter</dt>
@@ -767,7 +821,7 @@
                     </div>
                     <div class="fact-box">
                         <dt>Keterangan Jarak</dt>
-                        <dd>${quakeMatch.directMatch ? 'Lokasi terdekat dari episenter' : 'Dihitung dari koordinat wilayah'}</dd>
+                        <dd>${quakeMatch.directMatch ? 'Lokasi terdekat dari episenter' : `Episenter berjarak ${quakeMatch.distanceKm} km dari wilayah ini`}</dd>
                     </div>
                 </dl>
             `;
@@ -808,7 +862,7 @@
                 <tr>
                     <td>
                         <strong>${escapeHtml(r.wilayah)}</strong><br>
-                        <span class="mono-meta">${escapeHtml(r.waktu)} &middot; ${formatCoord(r.latitude, r.longitude)}</span>
+                        <span class="mono-meta">${escapeHtml(formatWaktuWib(r.waktu, { assumeUtc: true, withSeconds: true }))} &middot; ${formatCoord(r.latitude, r.longitude)}</span>
                     </td>
                     <td><span class="code-chip">M ${escapeHtml(r.magnitudo)}</span></td>
                     <td>${kotaCell}</td>

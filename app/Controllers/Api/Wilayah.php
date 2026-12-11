@@ -203,11 +203,11 @@ class Wilayah extends ResourceController
         $rows = $db->query("
             SELECT g.gempa_id, g.waktu, g.wilayah, g.magnitudo, g.status, g.jarak_km,
                    k.nama AS kota, k.provinsi,
-                   (SELECT c.suhu  FROM cuaca_kota c WHERE c.kota_id = k.id ORDER BY c.id DESC LIMIT 1) AS suhu,
-                   (SELECT c.hujan FROM cuaca_kota c WHERE c.kota_id = k.id ORDER BY c.id DESC LIMIT 1) AS hujan
+                   (SELECT c.suhu  FROM cuaca_kota c WHERE c.kota_id = k.id ORDER BY c.waktu DESC, c.id DESC LIMIT 1) AS suhu,
+                   (SELECT c.hujan FROM cuaca_kota c WHERE c.kota_id = k.id ORDER BY c.waktu DESC, c.id DESC LIMIT 1) AS hujan
             FROM gempa_terdekat g
             LEFT JOIN kota k ON k.id = g.kota_id
-            ORDER BY g.id DESC
+            ORDER BY g.waktu DESC, g.id DESC
         ")->getResultArray();
 
         return $this->respond($rows);
