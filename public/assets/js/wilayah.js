@@ -254,23 +254,23 @@
                 weather: '#1d4ed8',
                 markerHalo: '#ffffff',
                 quake: '#dc2626',
-                radiusRing: '#0c687a',
+                radiusRing: '#0b6677',
                 selected: '#0f172a',
-                svgBg: '#e4eae7',
-                svgGrid: '#9aa8b3',
-                svgText: '#374553',
+                svgBg: '#ebe6dc',
+                svgGrid: '#b6afa2',
+                svgText: '#38444e',
             };
         }
         return {
             city: '#cbd5e1',
             weather: '#38bdf8',
-            markerHalo: '#0b1016',
+            markerHalo: '#080d12',
             quake: '#ff6b57',
-            radiusRing: '#38bcd3',
+            radiusRing: '#35c0d6',
             selected: '#ffffff',
-            svgBg: '#0b1016',
-            svgGrid: '#253140',
-            svgText: '#97a6b6',
+            svgBg: '#080d12',
+            svgGrid: '#223142',
+            svgText: '#8fa3b7',
         };
     }
 
@@ -707,6 +707,7 @@
         const city = findCityById(state.selectedCityId);
         const focusName = document.getElementById('peta-fokus-nama');
         const focusCoord = document.getElementById('peta-fokus-koordinat');
+        const focusBrief = document.getElementById('peta-fokus-ringkas');
         const cuacaEl = document.getElementById('konten-cuaca-detail');
         const cuacaBadge = document.getElementById('cuaca-status-badge');
         const cuacaWaktu = document.getElementById('cuaca-waktu-terima');
@@ -717,6 +718,7 @@
         if (!city) {
             if (focusName) focusName.textContent = 'Belum ada wilayah terpilih';
             if (focusCoord) focusCoord.textContent = '-';
+            if (focusBrief) focusBrief.textContent = 'Belum ada data wilayah.';
             if (cuacaEl) {
                 cuacaEl.innerHTML = `<div class="empty-inline"><p>Belum ada data wilayah. Perbarui data untuk memuat daftar wilayah.</p></div>`;
             }
@@ -726,8 +728,22 @@
             return;
         }
 
+        const quakeMatch = findNearestQuakeForCity(city);
+
         if (focusName) focusName.textContent = `${city.nama} (${city.provinsi})`;
         if (focusCoord) focusCoord.textContent = `${city.kode} · ${formatCoord(city.latitude, city.longitude)}`;
+        if (focusBrief) {
+            const briefParts = [];
+            if (city.cuaca) {
+                briefParts.push(`${city.cuaca.suhu}°C · ${city.cuaca.hujan} mm`);
+            } else {
+                briefParts.push('Cuaca belum tersedia');
+            }
+            if (quakeMatch) {
+                briefParts.push(`Gempa terdekat ${quakeMatch.distanceKm} km (M ${quakeMatch.quake.magnitudo})`);
+            }
+            focusBrief.textContent = briefParts.join(' · ');
+        }
 
         document.getElementById('detail-kode').textContent = `Kode ${city.kode}`;
         document.getElementById('detail-provinsi').textContent = city.provinsi;
@@ -747,29 +763,29 @@
                 ? formatWaktuWib(city.cuaca.created_at, { assumeUtc: true })
                 : '-';
 
-            const historyItems = (city.riwayat_cuaca || []).slice(0, 3).map((item) =>
-                `<li><span class="mono-val">${escapeHtml(formatWaktuWib(item.waktu, { assumeUtc: false }))}</span><span>${item.suhu ?? '-'}&deg;C &middot; ${item.hujan ?? '-'} mm</span></li>`
+            const historyItems = (city.riwayat_cuaca || []).slice(0, 3).map((item, idx) =>
+                `<li${idx === 0 ? ' class="is-latest"' : ''}><span class="timeline-dot" aria-hidden="true"></span><span class="mono-val">${escapeHtml(formatWaktuWib(item.waktu, { assumeUtc: false }))}</span><span class="timeline-val">${item.suhu ?? '-'}&deg;C &middot; ${item.hujan ?? '-'} mm</span></li>`
             ).join('');
 
             cuacaEl.innerHTML = `
                 <div class="reading-hero">
                     <div>
                         <div class="reading-big">${escapeHtml(city.cuaca.suhu)}&deg;C</div>
-                        <div class="reading-sub">Curah hujan: <strong>${escapeHtml(city.cuaca.hujan)} mm</strong></div>
+                        <div class="reading-sub">Curah hujan <strong>${escapeHtml(city.cuaca.hujan)} mm</strong> &middot; ${escapeHtml(classifyRain(city.cuaca.hujan))}</div>
                     </div>
                     <span class="code-chip">${escapeHtml(formatWaktuWib(city.cuaca.waktu, { assumeUtc: false }))}</span>
                 </div>
-                <dl class="detail-facts">
-                    <div class="fact-box">
-                        <dt>Riwayat Tercatat</dt>
-                        <dd class="mono-val">${(city.riwayat_cuaca || []).length} pengamatan</dd>
-                    </div>
-                    <div class="fact-box">
+                <dl class="kv-ledger">
+                    <div class="kv-row">
                         <dt>Kondisi Hujan</dt>
                         <dd>${escapeHtml(classifyRain(city.cuaca.hujan))}</dd>
                     </div>
+                    <div class="kv-row">
+                        <dt>Riwayat Tercatat</dt>
+                        <dd class="mono-val">${(city.riwayat_cuaca || []).length} pengamatan</dd>
+                    </div>
                 </dl>
-                ${historyItems ? `<ul class="history-list" aria-label="Riwayat pengamatan cuaca">${historyItems}</ul>` : ''}
+                ${historyItems ? `<div class="history-wrap"><p class="history-caption">Pengamatan terbaru</p><ul class="history-ledger" aria-label="Riwayat pengamatan cuaca">${historyItems}</ul></div>` : ''}
             `;
         } else {
             cuacaBadge.className = 'status-pill status-neutral';
@@ -788,11 +804,11 @@
             if (triggerBtn) triggerBtn.addEventListener('click', handlePerbaruiData);
         }
 
-        const quakeMatch = findNearestQuakeForCity(city);
         if (quakeMatch) {
             const q = quakeMatch.quake;
             const batasKm = Number(snapshot.batas_km || 500);
             const inRange = quakeMatch.distanceKm <= batasKm;
+            const proximityPct = Math.max(3, Math.min(100, Math.round((quakeMatch.distanceKm / batasKm) * 100)));
 
             gempaBadge.className = 'status-pill ' + (quakeMatch.directMatch ? 'status-seismic' : (inRange ? 'status-ok' : 'status-neutral'));
             gempaBadge.innerHTML = `<span class="status-dot" aria-hidden="true"></span><span>${quakeMatch.directMatch ? 'Lokasi Terdekat' : (inRange ? 'Dalam Radius' : 'Di Luar Radius')}</span>`;
@@ -806,20 +822,35 @@
                     </div>
                     <span class="code-chip">${quakeMatch.distanceKm} km</span>
                 </div>
-                <dl class="detail-facts">
-                    <div class="fact-box">
+                <div class="proximity-meter" aria-label="Jarak episenter ${quakeMatch.distanceKm} km dari batas pantauan ${batasKm} km">
+                    <div class="proximity-scale-head">
+                        <span>Posisi episenter pada radius pantauan</span>
+                        <span class="mono-val">${quakeMatch.distanceKm} / ${batasKm} km</span>
+                    </div>
+                    <div class="proximity-track">
+                        <span class="proximity-fill${inRange ? '' : ' is-outside'}" style="width:${proximityPct}%"></span>
+                        <span class="proximity-pin${inRange ? '' : ' is-outside'}" style="left:${proximityPct}%"></span>
+                    </div>
+                    <div class="proximity-ticks">
+                        <span>0 km (wilayah ini)</span>
+                        <span>${Math.round(batasKm / 2)} km</span>
+                        <span>${batasKm} km</span>
+                    </div>
+                </div>
+                <dl class="kv-ledger">
+                    <div class="kv-row">
                         <dt>Waktu Kejadian</dt>
                         <dd class="mono-val">${escapeHtml(formatWaktuWib(q.waktu, { assumeUtc: true, withSeconds: true }))}</dd>
                     </div>
-                    <div class="fact-box">
+                    <div class="kv-row">
                         <dt>Status Radius</dt>
                         <dd>${inRange ? 'Dalam radius pantauan' : 'Di luar radius pantauan'}</dd>
                     </div>
-                    <div class="fact-box">
+                    <div class="kv-row">
                         <dt>Titik Episenter</dt>
                         <dd class="mono-val">${formatCoord(q.latitude, q.longitude)}</dd>
                     </div>
-                    <div class="fact-box">
+                    <div class="kv-row">
                         <dt>Keterangan Jarak</dt>
                         <dd>${quakeMatch.directMatch ? 'Lokasi terdekat dari episenter' : `Episenter berjarak ${quakeMatch.distanceKm} km dari wilayah ini`}</dd>
                     </div>
@@ -894,39 +925,54 @@
             return `<div class="panel-body"><p class="section-desc">Pilih wilayah untuk melihat perbandingan.</p></div>`;
         }
         const nearest = findNearestQuakeForCity(city);
-        const cuacaHtml = city.cuaca
-            ? `<div class="fact-box"><dt>Suhu Terkini</dt><dd class="mono-val">${city.cuaca.suhu}&deg;C</dd></div>
-               <div class="fact-box"><dt>Curah Hujan</dt><dd class="mono-val">${city.cuaca.hujan} mm</dd></div>`
-            : `<div class="fact-box"><dt>Suhu Terkini</dt><dd class="mono-meta">Belum tersedia</dd></div>
-               <div class="fact-box"><dt>Curah Hujan</dt><dd class="mono-meta">Belum tersedia</dd></div>`;
+        const heroSub = city.cuaca
+            ? `Curah hujan ${city.cuaca.hujan} mm &middot; ${escapeHtml(classifyRain(city.cuaca.hujan))}`
+            : 'Laporan cuaca belum tersedia';
 
-        const quakeHtml = nearest
-            ? `<div class="fact-box"><dt>Gempa Terdekat</dt><dd class="mono-val">M ${nearest.quake.magnitudo} (${nearest.distanceKm} km)</dd></div>
-               <div class="fact-box"><dt>Lokasi Episenter</dt><dd>${escapeHtml(nearest.quake.wilayah)}</dd></div>`
-            : `<div class="fact-box"><dt>Gempa Terdekat</dt><dd class="mono-meta">Belum ada catatan</dd></div>
-               <div class="fact-box"><dt>Lokasi Episenter</dt><dd class="mono-meta">-</dd></div>`;
+        const quakeVal = nearest
+            ? `M ${nearest.quake.magnitudo} (${nearest.distanceKm} km)`
+            : 'Belum ada catatan';
+        const quakeLoc = nearest
+            ? escapeHtml(nearest.quake.wilayah)
+            : '-';
 
         return `
-            <div class="panel-header">
-                <span class="panel-kicker compare-role-badge">
+            <div class="compare-pane-head">
+                <span class="compare-role-badge">
                     <span class="role-swatch ${swatchClass}" aria-hidden="true"></span>
                     <span>${escapeHtml(labelRole)} &middot; ${escapeHtml(city.provinsi)}</span>
                 </span>
                 <span class="code-chip">Kode ${escapeHtml(city.kode)}</span>
             </div>
-            <div class="panel-body">
-                <h3 class="detail-name">${escapeHtml(city.nama)}</h3>
-                <dl class="detail-facts">
-                    <div class="fact-box">
+            <div class="compare-pane-body panel-body">
+                <div class="compare-hero-row">
+                    <div>
+                        <h3 class="detail-name">${escapeHtml(city.nama)}</h3>
+                        <p class="reading-sub">${heroSub}</p>
+                    </div>
+                    <div class="compare-temp">${city.cuaca ? `${city.cuaca.suhu}&deg;C` : '-'}</div>
+                </div>
+                <dl class="kv-ledger">
+                    <div class="kv-row">
                         <dt>Koordinat Wilayah</dt>
                         <dd class="mono-val">${formatCoord(city.latitude, city.longitude)}</dd>
                     </div>
-                    <div class="fact-box">
+                    <div class="kv-row">
                         <dt>Pengamatan Cuaca</dt>
                         <dd class="mono-val">${(city.riwayat_cuaca || []).length} laporan</dd>
                     </div>
-                    ${cuacaHtml}
-                    ${quakeHtml}
+                    <div class="kv-row">
+                        <dt>Curah Hujan</dt>
+                        <dd class="mono-val">${city.cuaca ? `${city.cuaca.hujan} mm` : 'Belum tersedia'}</dd>
+                    </div>
+                    <div class="kv-row">
+                        <dt>Gempa Terdekat</dt>
+                        <dd class="mono-val">${quakeVal}</dd>
+                    </div>
+                    <div class="kv-row">
+                        <dt>Lokasi Episenter</dt>
+                        <dd>${quakeLoc}</dd>
+                    </div>
                 </dl>
             </div>
         `;
@@ -1091,35 +1137,27 @@
 
             gridWrap.innerHTML = pageItems.map((k) => {
                 const isSelected = Number(k.id) === Number(state.selectedCityId);
-                const selectedBadge = isSelected
-                    ? '<span class="status-pill status-active-tag">Dipantau</span>'
-                    : '';
-                const weatherPill = k.cuaca
-                    ? `<span class="status-pill status-ok"><span class="status-dot" aria-hidden="true"></span><span>${k.cuaca.suhu}&deg;C &middot; ${k.cuaca.hujan} mm</span></span>`
-                    : `<span class="status-pill status-neutral">Belum ada info cuaca</span>`;
-                const quakePill = k.gempa && k.gempa.length > 0
-                    ? `<span class="status-pill status-seismic">Gempa M ${k.gempa[0].magnitudo} (${k.gempa[0].jarak_km} km)</span>`
+                const weatherLine = k.cuaca
+                    ? `<div class="city-reading"><span class="city-temp">${k.cuaca.suhu}&deg;C</span><span class="city-rain">${k.cuaca.hujan} mm &middot; ${escapeHtml(classifyRain(k.cuaca.hujan))}</span></div>`
+                    : `<div class="city-reading"><span class="mono-meta">Cuaca belum tersedia</span></div>`;
+                const quakeNote = k.gempa && k.gempa.length > 0
+                    ? `<p class="city-seismic-note">Gempa terdekat M ${k.gempa[0].magnitudo} (${k.gempa[0].jarak_km} km)</p>`
                     : '';
 
                 return `
                     <article class="city-card${isSelected ? ' is-selected' : ''}">
-                        <div>
-                            <div class="city-card-top">
-                                <span class="code-chip">${escapeHtml(k.kode)}</span>
-                                <span class="mono-meta">${escapeHtml(k.provinsi)}</span>
-                            </div>
+                        <div class="city-card-head">
+                            <span class="city-prov">${escapeHtml(k.provinsi)}</span>
+                            <span class="code-chip">${escapeHtml(k.kode)}</span>
+                        </div>
+                        <div class="city-card-main">
                             <h3 class="city-card-name">${escapeHtml(k.nama)}</h3>
-                            <div class="city-card-meta">
-                                <span class="mono-meta">${formatCoord(k.latitude, k.longitude)}</span>
-                            </div>
-                            <div class="city-card-meta city-card-badges">
-                                ${selectedBadge}
-                                ${weatherPill}
-                                ${quakePill}
-                            </div>
+                            <p class="city-coord mono-meta">${formatCoord(k.latitude, k.longitude)}</p>
+                            ${weatherLine}
+                            ${quakeNote}
                         </div>
                         <div class="city-card-actions">
-                            <button type="button" class="btn btn-secondary btn-sm" data-select-city="${k.id}" aria-pressed="${isSelected ? 'true' : 'false'}">${isSelected ? 'Sedang Dipantau' : 'Pantau'}</button>
+                            <button type="button" class="btn ${isSelected ? 'btn-primary' : 'btn-secondary'} btn-sm" data-select-city="${k.id}" aria-pressed="${isSelected ? 'true' : 'false'}">${isSelected ? 'Sedang Dipantau' : 'Pantau'}</button>
                             <button type="button" class="btn btn-ghost btn-sm" data-compare-city="${k.id}">Bandingkan</button>
                         </div>
                     </article>
@@ -1185,7 +1223,7 @@
         if (!city) return;
         state.selectedCityId = city.id;
         renderSelectedInspector();
-        flashPanels([...document.querySelectorAll('#grid-pantauan .panel')]);
+        flashPanels([...document.querySelectorAll('.telemetry-split .panel')]);
         renderMapData();
         renderCatalog();
 
