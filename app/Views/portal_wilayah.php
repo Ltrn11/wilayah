@@ -30,7 +30,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></noscript>
-    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=13') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=14') ?>">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 </head>
 <body>
@@ -38,7 +38,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
 
     <header class="site-header" id="site-header">
         <div class="container header-inner">
-            <a class="brand" href="<?= base_url('/') ?>">
+            <a class="brand" href="#peta" data-view-link="peta">
                 <span class="brand-mark" aria-hidden="true">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
                         <circle cx="12" cy="12" r="9"></circle>
@@ -67,10 +67,10 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
             </div>
 
             <nav class="primary-nav" aria-label="Navigasi utama">
-                <a href="#peta-wilayah" class="nav-link" data-nav-target="peta-wilayah">Peta Wilayah</a>
-                <a href="#pantauan-terpadu" class="nav-link" data-nav-target="pantauan-terpadu">Pantauan</a>
-                <a href="#komparasi-wilayah" class="nav-link" data-nav-target="komparasi-wilayah">Komparasi</a>
-                <a href="#katalog-wilayah" class="nav-link" data-nav-target="katalog-wilayah">Katalog Daerah</a>
+                <a href="#peta" class="nav-link is-active" data-nav-target="peta" aria-current="page">Peta Wilayah</a>
+                <a href="#pantauan" class="nav-link" data-nav-target="pantauan">Pantauan</a>
+                <a href="#komparasi" class="nav-link" data-nav-target="komparasi">Komparasi</a>
+                <a href="#katalog" class="nav-link" data-nav-target="katalog">Katalog Daerah</a>
             </nav>
 
             <div class="header-actions">
@@ -96,6 +96,15 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
             </div>
         </div>
 
+        <nav class="mobile-view-tabs" aria-label="Pilihan halaman">
+            <div class="container mobile-view-tabs-inner">
+                <a href="#peta" class="mobile-tab-link is-active" data-nav-target="peta" aria-current="page">Peta</a>
+                <a href="#pantauan" class="mobile-tab-link" data-nav-target="pantauan">Pantauan</a>
+                <a href="#komparasi" class="mobile-tab-link" data-nav-target="komparasi">Komparasi</a>
+                <a href="#katalog" class="mobile-tab-link" data-nav-target="katalog">Katalog</a>
+            </div>
+        </nav>
+
         <div id="panel-nav-mobile" class="mobile-drawer" hidden>
             <div class="container mobile-drawer-inner">
                 <div class="mobile-search-wrap">
@@ -107,17 +116,22 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                     <input id="cari-mobile" type="search" class="search-input" placeholder="Cari nama kabupaten/kota atau kode..." autocomplete="off">
                 </div>
                 <nav class="mobile-nav-links" aria-label="Navigasi perangkat seluler">
-                    <a href="#peta-wilayah" data-nav-target="peta-wilayah">Peta Wilayah</a>
-                    <a href="#pantauan-terpadu" data-nav-target="pantauan-terpadu">Pantauan</a>
-                    <a href="#komparasi-wilayah" data-nav-target="komparasi-wilayah">Komparasi</a>
-                    <a href="#katalog-wilayah" data-nav-target="katalog-wilayah">Katalog Daerah</a>
+                    <a href="#peta" data-nav-target="peta">Peta Wilayah</a>
+                    <a href="#pantauan" data-nav-target="pantauan">Pantauan</a>
+                    <a href="#komparasi" data-nav-target="komparasi">Komparasi</a>
+                    <a href="#katalog" data-nav-target="katalog">Katalog Daerah</a>
                 </nav>
             </div>
         </div>
     </header>
 
     <main id="konten-utama" tabindex="-1">
-        <section class="section-command" aria-labelledby="judul-halaman">
+        <div class="container feedback-container">
+            <div id="status-aksi" class="action-feedback" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+        </div>
+
+        <div class="portal-view" data-view="peta">
+            <section class="section-command" aria-labelledby="judul-halaman">
             <div class="container command-grid">
                 <div class="command-intro">
                     <h1 id="judul-halaman" class="page-title">Portal Wilayah Sumatera</h1>
@@ -134,7 +148,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                             </svg>
                             <span class="btn-label">Perbarui Data Terkini</span>
                         </button>
-                        <a href="#katalog-wilayah" class="btn btn-secondary">
+                        <a href="#katalog" class="btn btn-secondary" data-view-link="katalog">
                             Jelajahi Katalog Daerah
                         </a>
                     </div>
@@ -186,11 +200,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
             </div>
         </section>
 
-        <div class="container feedback-container">
-            <div id="status-aksi" class="action-feedback" role="status" aria-live="polite" aria-atomic="true" hidden></div>
-        </div>
-
-        <section id="peta-wilayah" class="section-band" aria-labelledby="heading-peta">
+        <section id="peta-wilayah" class="section-band section-view-end" aria-labelledby="heading-peta">
             <div class="container">
                 <div class="section-head">
                     <div>
@@ -219,6 +229,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                             <span class="mono-label">Lokasi dipilih:</span>
                             <strong id="peta-fokus-nama">Memuat data wilayah...</strong>
                             <span class="code-chip" id="peta-fokus-koordinat">-</span>
+                            <button type="button" id="btn-buka-pantauan" class="btn btn-secondary btn-sm">Lihat Pantauan</button>
                         </div>
                         <div class="map-legend">
                             <span class="legend-item"><span class="legend-swatch swatch-city" aria-hidden="true"></span>Wilayah</span>
@@ -262,8 +273,10 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                 </div>
             </div>
         </section>
+        </div>
 
-        <section id="pantauan-terpadu" class="section-band section-alt" aria-labelledby="heading-pantauan">
+        <div class="portal-view" data-view="pantauan" hidden>
+        <section id="pantauan-terpadu" class="section-band section-view-page" aria-labelledby="heading-pantauan">
             <div class="container">
                 <div class="section-head">
                     <div>
@@ -362,8 +375,10 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                 </div>
             </div>
         </section>
+        </div>
 
-        <section id="komparasi-wilayah" class="section-band" aria-labelledby="heading-komparasi">
+        <div class="portal-view" data-view="komparasi" hidden>
+        <section id="komparasi-wilayah" class="section-band section-view-page" aria-labelledby="heading-komparasi">
             <div class="container">
                 <div class="section-head">
                     <div>
@@ -399,8 +414,10 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                 <div class="delta-strip" id="matriks-selisih" aria-label="Ringkasan selisih dua wilayah"></div>
             </div>
         </section>
+        </div>
 
-        <section id="katalog-wilayah" class="section-band section-alt" aria-labelledby="heading-katalog">
+        <div class="portal-view" data-view="katalog" hidden>
+        <section id="katalog-wilayah" class="section-band section-view-page" aria-labelledby="heading-katalog">
             <div class="container">
                 <div class="section-head">
                     <div>
@@ -422,6 +439,13 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                                 </svg>
                             </button>
                         </div>
+                        <label class="sr-only" for="filter-provinsi-katalog">Filter provinsi</label>
+                        <select id="filter-provinsi-katalog" class="select-control">
+                            <option value="ALL">Semua Provinsi</option>
+                            <option value="ACEH">Aceh</option>
+                            <option value="SUMATERA UTARA">Sumatera Utara</option>
+                            <option value="SUMATERA BARAT">Sumatera Barat</option>
+                        </select>
                         <label class="sr-only" for="filter-status-data">Filter kondisi laporan</label>
                         <select id="filter-status-data" class="select-control">
                             <option value="all">Semua Wilayah</option>
@@ -470,6 +494,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                 </div>
             </div>
         </section>
+        </div>
     </main>
 
     <footer class="site-footer">
@@ -487,6 +512,6 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <script>
         window.WILAYAH_BASE_URL = <?= json_encode(rtrim(base_url('/'), '/')) ?>;
     </script>
-    <script src="<?= base_url('assets/js/wilayah.js?v=13') ?>" defer></script>
+    <script src="<?= base_url('assets/js/wilayah.js?v=14') ?>" defer></script>
 </body>
 </html>

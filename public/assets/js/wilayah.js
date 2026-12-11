@@ -5,7 +5,19 @@
     const initialEl = document.getElementById('initial-snapshot');
     let snapshot = initialEl ? JSON.parse(initialEl.textContent || '{}') : { kota: [], ringkasan: [], statistik: {}, status_layanan: {}, batas_km: 500 };
 
+    const VIEW_ALIASES = {
+        peta: 'peta',
+        'peta-wilayah': 'peta',
+        pantauan: 'pantauan',
+        'pantauan-terpadu': 'pantauan',
+        komparasi: 'komparasi',
+        'komparasi-wilayah': 'komparasi',
+        katalog: 'katalog',
+        'katalog-wilayah': 'katalog',
+    };
+
     const state = {
+        activeView: 'peta',
         selectedCityId: null,
         compAId: null,
         compBId: null,
@@ -20,6 +32,7 @@
     };
 
     let mapInstance = null;
+    let mapInitialized = false;
     let tileLayer = null;
     let labelLayer = null;
     let cityLayer = null;
@@ -286,9 +299,12 @@
     }
 
     function initMap() {
+        if (mapInitialized) return;
         const container = document.getElementById('peta-leaflet');
         const fallback = document.getElementById('peta-svg-fallback');
         if (!container) return;
+
+        mapInitialized = true;
 
         if (typeof window.L === 'undefined') {
             usingSvgFallback = true;
@@ -814,10 +830,7 @@
                 const lon = Number(btn.getAttribute('data-focus-quake-lon'));
                 const cityId = Number(btn.getAttribute('data-focus-quake-city'));
                 if (cityId) selectCity(cityId, false);
-                if (mapInstance && window.L) {
-                    mapInstance.setView([lat, lon], 7);
-                }
-                document.getElementById('peta-wilayah')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+                setActiveView('peta', { focusLatLng: [lat, lon] });
             });
         });
     }
@@ -1108,12 +1121,12 @@
                 if (targetCity) {
                     showFeedback('ok', `${targetCity.nama} ditetapkan sebagai Wilayah B pada panel komparasi.`);
                 }
-                document.getElementById('komparasi-wilayah')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+                setActiveView('komparasi');
             });
         });
     }
 
-    function selectCity(id, shouldScroll) {
+    function selectCity(id, shouldOpenPantauan) {
         const city = findCityById(id);
         if (!city) return;
         state.selectedCityId = city.id;
@@ -1125,8 +1138,8 @@
         if (mapInstance && window.L && city.latitude !== null && city.longitude !== null) {
             mapInstance.setView([city.latitude, city.longitude], Math.max(mapInstance.getZoom(), 8));
         }
-        if (shouldScroll) {
-            document.getElementById('pantauan-terpadu')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+        if (shouldOpenPantauan) {
+            setActiveView('pantauan');
         }
     }
 
@@ -1228,6 +1241,79 @@
         renderCatalog();
     }
 
+    function resolveViewFromHash() {
+        const raw = (window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
+        return VIEW_ALIASES[raw] || 'peta';
+    }
+
+    function setActiveView(viewName, options = {}) {
+        const nextView = VIEW_ALIASES[String(viewName || '').toLowerCase()] || 'peta';
+        const { updateHash = true, scrollTop = true, focusLatLng = null } = options;
+
+        state.activeView = nextView;
+
+        document.querySelectorAll('.portal-view[data-view]').forEach((panel) => {
+            const isTarget = panel.getAttribute('data-view') === nextView;
+            panel.hidden = !isTarget;
+        });
+
+        document.querySelectorAll('[data-nav-target]').forEach((link) => {
+            const active = link.getAttribute('data-nav-target') === nextView;
+            link.classList.toggle('is-active', active);
+            if (active) {
+                link.setAttribute('aria-current', 'page');
+            } else {
+                link.removeAttribute('aria-current');
+            }
+        });
+
+        setMobileDrawerOpen(false);
+
+        if (updateHash && window.location.hash !== `#${nextView}`) {
+            try {
+                history.pushState(null, '', `#${nextView}`);
+            } catch (e) {
+                window.location.hash = nextView;
+            }
+        }
+
+        if (scrollTop) {
+            window.scrollTo({ top: 0, behavior: 'auto' });
+        }
+
+        if (nextView === 'peta') {
+            requestAnimationFrame(() => {
+                if (!mapInitialized) {
+                    initMap();
+                } else if (mapInstance && window.L) {
+                    mapInstance.invalidateSize();
+                }
+                if (focusLatLng && mapInstance && window.L) {
+                    mapInstance.setView(focusLatLng, 7);
+                }
+            });
+        }
+    }
+
+    function applyProvinceFilter(prov) {
+        state.provFilter = prov || 'ALL';
+        state.page = 1;
+        document.querySelectorAll('[data-prov-filter]').forEach((b) => {
+            const active = (b.getAttribute('data-prov-filter') || 'ALL') === state.provFilter;
+            b.classList.toggle('chip-active', active);
+            b.setAttribute('aria-pressed', String(active));
+        });
+        const provSelect = document.getElementById('filter-provinsi-katalog');
+        if (provSelect && provSelect.value !== state.provFilter) {
+            provSelect.value = state.provFilter;
+        }
+        renderMapData();
+        if (state.activeView === 'peta') {
+            fitMapToFilter();
+        }
+        renderCatalog();
+    }
+
     function initScrollBehavior() {
         const header = document.getElementById('site-header');
         const updateHeaderScroll = () => {
@@ -1236,48 +1322,6 @@
         };
         updateHeaderScroll();
         window.addEventListener('scroll', updateHeaderScroll, { passive: true });
-
-        const sectionIds = ['peta-wilayah', 'pantauan-terpadu', 'komparasi-wilayah', 'katalog-wilayah'];
-        const navLinks = [...document.querySelectorAll('[data-nav-target]')];
-
-        const setActiveNav = (activeId) => {
-            navLinks.forEach((link) => {
-                const active = link.getAttribute('data-nav-target') === activeId;
-                link.classList.toggle('is-active', active);
-                if (active) {
-                    link.setAttribute('aria-current', 'location');
-                } else {
-                    link.removeAttribute('aria-current');
-                }
-            });
-        };
-
-        if (typeof window.IntersectionObserver === 'function') {
-            const visibleMap = new Map();
-            const observer = new IntersectionObserver(
-                (entries) => {
-                    entries.forEach((entry) => {
-                        visibleMap.set(entry.target.id, entry.isIntersecting ? entry.intersectionRatio : 0);
-                    });
-                    let bestId = null;
-                    let bestRatio = 0;
-                    sectionIds.forEach((id) => {
-                        const r = visibleMap.get(id) || 0;
-                        if (r > bestRatio) {
-                            bestRatio = r;
-                            bestId = id;
-                        }
-                    });
-                    if (bestId) setActiveNav(bestId);
-                },
-                { rootMargin: '-20% 0px -55% 0px', threshold: [0, 0.2, 0.5] }
-            );
-
-            sectionIds.forEach((id) => {
-                const sec = document.getElementById(id);
-                if (sec) observer.observe(sec);
-            });
-        }
     }
 
     function bindEvents() {
@@ -1299,19 +1343,46 @@
             }
         });
 
+        document.querySelectorAll('[data-nav-target], [data-view-link]').forEach((link) => {
+            link.addEventListener('click', (e) => {
+                const target = link.getAttribute('data-nav-target') || link.getAttribute('data-view-link');
+                if (!target) return;
+                e.preventDefault();
+                setActiveView(target);
+            });
+        });
+
+        window.addEventListener('hashchange', () => {
+            setActiveView(resolveViewFromHash(), { updateHash: false });
+        });
+
+        window.addEventListener('popstate', () => {
+            const target = resolveViewFromHash();
+            if (target !== state.activeView) {
+                setActiveView(target, { updateHash: false });
+            }
+        });
+
+        document.getElementById('btn-buka-pantauan')?.addEventListener('click', () => {
+            setActiveView('pantauan');
+        });
+
         document.getElementById('btn-perbarui-data')?.addEventListener('click', handlePerbaruiData);
 
         ['cari-global', 'cari-mobile', 'filter-katalog'].forEach((id) => {
             const el = document.getElementById(id);
             el?.addEventListener('input', (e) => {
                 syncSearchInputs(e.target.value);
+                if (id === 'cari-global' && e.target.value.trim().length > 0 && state.activeView !== 'katalog') {
+                    setActiveView('katalog', { scrollTop: false });
+                }
             });
             if (id !== 'filter-katalog') {
                 el?.addEventListener('keydown', (e) => {
                     if (e.key === 'Enter') {
                         e.preventDefault();
                         if (id === 'cari-mobile') setMobileDrawerOpen(false);
-                        document.getElementById('katalog-wilayah')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+                        setActiveView('katalog');
                     }
                 });
             }
@@ -1329,17 +1400,13 @@
 
         document.querySelectorAll('[data-prov-filter]').forEach((btn) => {
             btn.addEventListener('click', () => {
-                state.provFilter = btn.getAttribute('data-prov-filter') || 'ALL';
-                state.page = 1;
-                document.querySelectorAll('[data-prov-filter]').forEach((b) => {
-                    const active = b === btn;
-                    b.classList.toggle('chip-active', active);
-                    b.setAttribute('aria-pressed', String(active));
-                });
-                renderMapData();
-                fitMapToFilter();
-                renderCatalog();
+                applyProvinceFilter(btn.getAttribute('data-prov-filter') || 'ALL');
             });
+        });
+
+        document.getElementById('filter-provinsi-katalog')?.addEventListener('change', (e) => {
+            pulseSelectControl(e.target);
+            applyProvinceFilter(e.target.value);
         });
 
         document.getElementById('cek-radius-cakupan')?.addEventListener('change', (e) => {
@@ -1424,7 +1491,7 @@
             }
             renderComparator(true);
             if (city) showFeedback('ok', `${city.nama} ditetapkan sebagai Wilayah A.`);
-            document.getElementById('komparasi-wilayah')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+            setActiveView('komparasi');
         });
 
         document.getElementById('btn-set-komparasi-b')?.addEventListener('click', () => {
@@ -1438,7 +1505,7 @@
             }
             renderComparator(true);
             if (city) showFeedback('ok', `${city.nama} ditetapkan sebagai Wilayah B.`);
-            document.getElementById('komparasi-wilayah')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+            setActiveView('komparasi');
         });
 
         document.getElementById('pilih-komparasi-a')?.addEventListener('change', (e) => {
@@ -1495,17 +1562,10 @@
         });
 
         document.getElementById('btn-reset-filter')?.addEventListener('click', () => {
-            state.provFilter = 'ALL';
             state.dataFilter = 'all';
             document.getElementById('filter-status-data').value = 'all';
-            document.querySelectorAll('[data-prov-filter]').forEach((b) => {
-                const isAll = b.getAttribute('data-prov-filter') === 'ALL';
-                b.classList.toggle('chip-active', isAll);
-                b.setAttribute('aria-pressed', String(isAll));
-            });
             syncSearchInputs('');
-            renderMapData();
-            fitMapToFilter();
+            applyProvinceFilter('ALL');
         });
 
         document.getElementById('btn-hal-sebelumnya')?.addEventListener('click', () => {
@@ -1526,6 +1586,6 @@
         bindEvents();
         initScrollBehavior();
         renderAll();
-        initMap();
+        setActiveView(resolveViewFromHash(), { updateHash: false, scrollTop: false });
     });
 })();
