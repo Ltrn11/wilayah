@@ -109,6 +109,69 @@
         return 'Hujan lebat';
     }
 
+    function classifyTempZone(suhu) {
+        const val = Number(suhu);
+        if (Number.isNaN(val)) return { pct: 50, label: 'Suhu terpantau' };
+        const pct = Math.max(4, Math.min(96, Math.round(((val - 15) / (38 - 15)) * 100)));
+        if (val <= 22) return { pct, label: 'Sejuk dataran tinggi' };
+        if (val < 28) return { pct, label: 'Hangat tropis' };
+        if (val < 32) return { pct, label: 'Cerah hangat' };
+        return { pct, label: 'Panas pesisir' };
+    }
+
+    function classifyMagnitudeTier(mag) {
+        const val = Number(mag);
+        if (Number.isNaN(val) || val < 3.0) return { level: 1, label: 'Ringan (< M 3.0)' };
+        if (val < 4.5) return { level: 2, label: 'Terasa (M 3.0 - 4.4)' };
+        if (val < 5.5) return { level: 3, label: 'Sedang (M 4.5 - 5.4)' };
+        if (val < 6.5) return { level: 4, label: 'Kuat (M 5.5 - 6.4)' };
+        return { level: 5, label: 'Besar (>= M 6.5)' };
+    }
+
+    function animateMetricElement(el, targetValue) {
+        if (!el) return;
+        const target = Number(targetValue ?? 0);
+        if (Number.isNaN(target) || prefersReducedMotion()) {
+            el.textContent = String(targetValue ?? 0);
+            return;
+        }
+        const from = Number(String(el.textContent || '').replace(/[^\d.-]/g, ''));
+        const start = Number.isNaN(from) ? 0 : from;
+        const duration = 420;
+        const startTime = performance.now();
+
+        el.classList.remove('is-updated');
+        void el.offsetWidth;
+        el.classList.add('is-updated');
+
+        if (start === target) {
+            el.textContent = String(target);
+            return;
+        }
+
+        const tick = (now) => {
+            const progress = Math.min(1, (now - startTime) / duration);
+            const eased = 1 - Math.pow(1 - progress, 3);
+            el.textContent = String(Math.round(start + (target - start) * eased));
+            if (progress < 1) {
+                requestAnimationFrame(tick);
+            } else {
+                el.textContent = String(target);
+            }
+        };
+        requestAnimationFrame(tick);
+    }
+
+    function updateMapCoordReadout(lat, lon) {
+        const el = document.getElementById('peta-koordinat-nilai');
+        if (!el) return;
+        if (lat === null || lon === null || lat === undefined || lon === undefined) {
+            el.textContent = '2.0500, 98.4500';
+            return;
+        }
+        el.textContent = `${Number(lat).toFixed(4)}, ${Number(lon).toFixed(4)}`;
+    }
+
     function getLastUpdatedText(city) {
         if (!city) return '-';
         if (city.cuaca && city.cuaca.waktu) {
@@ -382,6 +445,28 @@
         cityLayer = window.L.layerGroup().addTo(mapInstance);
         quakeLayer = window.L.layerGroup().addTo(mapInstance);
 
+        mapInstance.on('mousemove', (e) => {
+            if (e && e.latlng) {
+                updateMapCoordReadout(e.latlng.lat, e.latlng.lng);
+            }
+        });
+        mapInstance.on('mouseout', () => {
+            const selected = findCityById(state.selectedCityId);
+            if (selected && selected.latitude !== null && selected.longitude !== null) {
+                updateMapCoordReadout(selected.latitude, selected.longitude);
+            }
+        });
+        mapInstance.on('popupopen', (e) => {
+            const popupEl = e.popup && e.popup.getElement ? e.popup.getElement() : null;
+            if (!popupEl) return;
+            popupEl.querySelectorAll('[data-popup-pantauan]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const id = Number(btn.getAttribute('data-popup-pantauan'));
+                    if (id) selectCity(id, true);
+                });
+            });
+        });
+
         renderMapData();
         fitMapToFilter();
     }
@@ -392,7 +477,7 @@
         return list.filter((k) => k.provinsi === state.provFilter);
     }
 
-    function renderMapData() {
+    function renderMapData(popupTarget = null) {
         if (usingSvgFallback) {
             renderSvgFallbackMap();
             return;
@@ -466,6 +551,17 @@
 
         let selectedMarker = null;
 
+        if (!prefersReducedMotion() && selected && selected.latitude !== null && selected.longitude !== null) {
+            window.L.marker([selected.latitude, selected.longitude], {
+                interactive: false,
+                icon: window.L.divIcon({
+                    className: '',
+                    html: '<span class="map-selected-ripple" aria-hidden="true"></span>',
+                    iconSize: [0, 0],
+                }),
+            }).addTo(overlayLayer);
+        }
+
         cities.forEach((k) => {
             if (k.latitude === null || k.longitude === null) return;
             const isSelected = Number(k.id) === Number(state.selectedCityId);
@@ -481,16 +577,19 @@
             });
 
             const cuacaLine = k.cuaca
-                ? `Suhu ${k.cuaca.suhu}&deg;C &middot; Hujan ${k.cuaca.hujan} mm`
+                ? `${escapeHtml(k.cuaca.suhu)}&deg;C &middot; Hujan ${escapeHtml(k.cuaca.hujan)} mm (${escapeHtml(classifyRain(k.cuaca.hujan))})`
                 : 'Belum ada laporan cuaca';
 
             marker.bindPopup(
-                `<strong>${escapeHtml(k.nama)}</strong><br>` +
-                `<span>${escapeHtml(k.provinsi)} (${escapeHtml(k.kode)})</span><br>` +
-                `<span>${cuacaLine}</span>`
+                `<div class="map-popup-card">` +
+                `<span class="map-popup-meta">${escapeHtml(k.provinsi)} &middot; Kode ${escapeHtml(k.kode)}</span>` +
+                `<strong class="map-popup-title">${escapeHtml(k.nama)}</strong>` +
+                `<span class="map-popup-reading">${cuacaLine}</span>` +
+                `<button type="button" class="map-popup-btn" data-popup-pantauan="${k.id}">Lihat Pantauan</button>` +
+                `</div>`
             );
             marker.on('click', () => {
-                selectCity(k.id, false);
+                selectCity(k.id, false, { fromMap: true });
             });
             marker.addTo(cityLayer);
             if (isSelected) {
@@ -502,6 +601,8 @@
             selectedMarker.bringToFront();
         }
 
+        let targetQuakeMarker = null;
+
         quakes.forEach((g) => {
             const marker = window.L.circleMarker([g.latitude, g.longitude], {
                 radius: Math.max(8, Math.min(14, g.magnitudo * 1.9)),
@@ -512,20 +613,30 @@
             });
 
             const targetText = g.kota
-                ? `Wilayah terdekat: ${escapeHtml(g.kota)} (${g.jarak_km} km)`
+                ? `Terdekat: ${escapeHtml(g.kota)} (${g.jarak_km} km)`
                 : `Di luar radius pantauan (${g.jarak_km} km)`;
+            const popupAction = g.kota_id
+                ? `<button type="button" class="map-popup-btn" data-popup-pantauan="${g.kota_id}">Buka Pantauan ${escapeHtml(g.kota || '')}</button>`
+                : '';
 
             marker.bindPopup(
-                `<strong>Gempa M ${escapeHtml(g.magnitudo)}</strong><br>` +
-                `<span>${escapeHtml(g.wilayah)}</span><br>` +
-                `<span>${targetText}</span>`
+                `<div class="map-popup-card">` +
+                `<span class="map-popup-meta">BMKG &middot; ${escapeHtml(formatWaktuWib(g.waktu, { assumeUtc: true }))}</span>` +
+                `<strong class="map-popup-title">Gempa M ${escapeHtml(g.magnitudo)}</strong>` +
+                `<span class="map-popup-reading">${escapeHtml(g.wilayah)}</span>` +
+                `<span class="map-popup-reading">${targetText}</span>` +
+                popupAction +
+                `</div>`
             );
             marker.on('click', () => {
                 if (g.kota_id) {
-                    selectCity(g.kota_id, false);
+                    selectCity(g.kota_id, false, { fromMapQuakeId: g.gempa_id });
                 }
             });
             marker.addTo(quakeLayer);
+            if (popupTarget && popupTarget.quakeId && Number(g.gempa_id) === Number(popupTarget.quakeId)) {
+                targetQuakeMarker = marker;
+            }
 
             window.L.circleMarker([g.latitude, g.longitude], {
                 radius: 3,
@@ -547,6 +658,12 @@
                 ).addTo(overlayLayer);
             }
         });
+
+        if (targetQuakeMarker) {
+            targetQuakeMarker.openPopup();
+        } else if (popupTarget && popupTarget.city && selectedMarker) {
+            selectedMarker.openPopup();
+        }
     }
 
     function renderSvgFallbackMap() {
@@ -635,7 +752,7 @@
         mapInstance.fitBounds(bounds, { padding: [36, 36], maxZoom: 9 });
     }
 
-    function renderStats() {
+    function renderStats(animate = false) {
         const stats = snapshot.statistik || {};
         const perProv = stats.per_provinsi || {};
         const layanan = snapshot.status_layanan || {};
@@ -646,16 +763,48 @@
             if (el) el.textContent = String(val);
         };
 
-        setText('stat-total-kota', stats.total_kota ?? 0);
-        setText('stat-rincian-prov', `Aceh ${perProv['ACEH'] ?? 0} · Sumatera Utara ${perProv['SUMATERA UTARA'] ?? 0} · Sumatera Barat ${perProv['SUMATERA BARAT'] ?? 0}`);
-        setText('stat-total-cuaca', stats.total_rekam_cuaca ?? 0);
+        const setMetric = (id, val) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            if (animate) {
+                animateMetricElement(el, val);
+            } else {
+                el.textContent = String(val);
+            }
+        };
+
+        const totalKota = Number(stats.total_kota ?? 0);
+        const countAceh = Number(perProv['ACEH'] ?? 0);
+        const countSumut = Number(perProv['SUMATERA UTARA'] ?? 0);
+        const countSumbar = Number(perProv['SUMATERA BARAT'] ?? 0);
+
+        setMetric('stat-total-kota', totalKota);
+        setText('stat-rincian-prov', `Aceh ${countAceh} · Sumatera Utara ${countSumut} · Sumatera Barat ${countSumbar}`);
+        setMetric('stat-total-cuaca', stats.total_rekam_cuaca ?? 0);
         setText('stat-kota-cuaca', `${stats.kota_dengan_cuaca ?? 0} daerah terpantau`);
-        setText('stat-total-gempa', stats.total_gempa ?? 0);
+        setMetric('stat-total-gempa', stats.total_gempa ?? 0);
         setText('stat-cakupan-gempa', `${stats.gempa_dalam_cakupan ?? 0} dalam radius ${batas} km`);
-        setText('count-all', stats.total_kota ?? 0);
-        setText('count-aceh', perProv['ACEH'] ?? 0);
-        setText('count-sumut', perProv['SUMATERA UTARA'] ?? 0);
-        setText('count-sumbar', perProv['SUMATERA BARAT'] ?? 0);
+        setText('count-all', totalKota);
+        setText('count-aceh', countAceh);
+        setText('count-sumut', countSumut);
+        setText('count-sumbar', countSumbar);
+
+        const denom = Math.max(1, totalKota);
+        const pctAceh = ((countAceh / denom) * 100).toFixed(1);
+        const pctSumut = ((countSumut / denom) * 100).toFixed(1);
+        const pctSumbar = Math.max(0, 100 - Number(pctAceh) - Number(pctSumut)).toFixed(1);
+        const barConfig = [
+            { id: 'prov-bar-aceh', pct: pctAceh, name: 'Aceh', count: countAceh },
+            { id: 'prov-bar-sumut', pct: pctSumut, name: 'Sumatera Utara', count: countSumut },
+            { id: 'prov-bar-sumbar', pct: pctSumbar, name: 'Sumatera Barat', count: countSumbar },
+        ];
+        barConfig.forEach((b) => {
+            const el = document.getElementById(b.id);
+            if (!el) return;
+            el.style.width = `${b.pct}%`;
+            el.title = `${b.name}: ${b.count} daerah (klik untuk filter peta)`;
+            el.setAttribute('aria-label', `Filter peta ke ${b.name}, ${b.count} daerah`);
+        });
 
         const badge = document.getElementById('badge-status-layanan');
         const teks = document.getElementById('teks-status-layanan');
@@ -732,6 +881,7 @@
 
         if (focusName) focusName.textContent = `${city.nama} (${city.provinsi})`;
         if (focusCoord) focusCoord.textContent = `${city.kode} · ${formatCoord(city.latitude, city.longitude)}`;
+        updateMapCoordReadout(city.latitude, city.longitude);
         if (focusBrief) {
             const briefParts = [];
             if (city.cuaca) {
@@ -763,17 +913,47 @@
                 ? formatWaktuWib(city.cuaca.created_at, { assumeUtc: true })
                 : '-';
 
-            const historyItems = (city.riwayat_cuaca || []).slice(0, 3).map((item, idx) =>
-                `<li${idx === 0 ? ' class="is-latest"' : ''}><span class="timeline-dot" aria-hidden="true"></span><span class="mono-val">${escapeHtml(formatWaktuWib(item.waktu, { assumeUtc: false }))}</span><span class="timeline-val">${item.suhu ?? '-'}&deg;C &middot; ${item.hujan ?? '-'} mm</span></li>`
-            ).join('');
+            const thermal = classifyTempZone(city.cuaca.suhu);
+            const rawHistory = (city.riwayat_cuaca || []).slice(0, 3);
+            const historyItems = rawHistory.map((item, idx) => {
+                const nextOlder = rawHistory[idx + 1];
+                let deltaHtml = '';
+                if (nextOlder && item.suhu !== null && nextOlder.suhu !== null) {
+                    const diff = Number(item.suhu) - Number(nextOlder.suhu);
+                    if (!Number.isNaN(diff)) {
+                        if (Math.abs(diff) < 0.05) {
+                            deltaHtml = '<span class="history-delta is-flat">stabil</span>';
+                        } else {
+                            const sign = diff > 0 ? '+' : '';
+                            const cls = diff > 0 ? 'is-up' : 'is-down';
+                            deltaHtml = `<span class="history-delta ${cls}">${sign}${diff.toFixed(1)}&deg;</span>`;
+                        }
+                    }
+                }
+                return `<li${idx === 0 ? ' class="is-latest"' : ''}><span class="timeline-dot" aria-hidden="true"></span><span class="mono-val">${escapeHtml(formatWaktuWib(item.waktu, { assumeUtc: false }))}</span><span class="timeline-val">${item.suhu ?? '-'}&deg;C &middot; ${item.hujan ?? '-'} mm${deltaHtml}</span></li>`;
+            }).join('');
 
             cuacaEl.innerHTML = `
                 <div class="reading-hero">
                     <div>
-                        <div class="reading-big">${escapeHtml(city.cuaca.suhu)}&deg;C</div>
+                        <div class="reading-big">${escapeHtml(city.cuaca.suhu)}<span class="reading-unit">&deg;C</span></div>
                         <div class="reading-sub">Curah hujan <strong>${escapeHtml(city.cuaca.hujan)} mm</strong> &middot; ${escapeHtml(classifyRain(city.cuaca.hujan))}</div>
                     </div>
                     <span class="code-chip">${escapeHtml(formatWaktuWib(city.cuaca.waktu, { assumeUtc: false }))}</span>
+                </div>
+                <div class="thermal-meter" aria-label="Posisi suhu ${escapeHtml(city.cuaca.suhu)} derajat Celsius pada rentang iklim Sumatera 15 hingga 38 derajat Celsius">
+                    <div class="thermal-head">
+                        <span>Rentang suhu Sumatera</span>
+                        <span class="thermal-zone-label">${escapeHtml(thermal.label)}</span>
+                    </div>
+                    <div class="thermal-track">
+                        <span class="thermal-pin" style="left:${thermal.pct}%"></span>
+                    </div>
+                    <div class="thermal-ticks">
+                        <span>15&deg;C (tinggi)</span>
+                        <span>26&deg;C</span>
+                        <span>38&deg;C (pesisir)</span>
+                    </div>
                 </div>
                 <dl class="kv-ledger">
                     <div class="kv-row">
@@ -814,13 +994,24 @@
             gempaBadge.innerHTML = `<span class="status-dot" aria-hidden="true"></span><span>${quakeMatch.directMatch ? 'Lokasi Terdekat' : (inRange ? 'Dalam Radius' : 'Di Luar Radius')}</span>`;
             gempaWaktu.textContent = formatWaktuWib(q.waktu, { assumeUtc: true, withSeconds: false });
 
+            const magTier = classifyMagnitudeTier(q.magnitudo);
+            const magSegments = [1, 2, 3, 4, 5].map((step) => {
+                const filled = step <= magTier.level;
+                const high = filled && step >= 4;
+                return `<span class="mag-seg${filled ? ' is-filled' : ''}${high ? ' is-high' : ''}"></span>`;
+            }).join('');
+
             gempaEl.innerHTML = `
                 <div class="reading-hero">
                     <div>
-                        <div class="reading-big metric-seismic">M ${escapeHtml(q.magnitudo)}</div>
+                        <div class="reading-big metric-seismic"><span class="reading-prefix">M</span>${escapeHtml(q.magnitudo)}</div>
                         <div class="reading-sub">${escapeHtml(q.wilayah)}</div>
                     </div>
                     <span class="code-chip">${quakeMatch.distanceKm} km</span>
+                </div>
+                <div class="mag-scale" aria-label="Tingkat magnitudo ${escapeHtml(magTier.label)}">
+                    <span class="mag-scale-label">Skala ${escapeHtml(magTier.label)}</span>
+                    <span class="mag-segments" aria-hidden="true">${magSegments}</span>
                 </div>
                 <div class="proximity-meter" aria-label="Jarak episenter ${quakeMatch.distanceKm} km dari batas pantauan ${batasKm} km">
                     <div class="proximity-scale-head">
@@ -950,7 +1141,7 @@
                         <h3 class="detail-name">${escapeHtml(city.nama)}</h3>
                         <p class="reading-sub">${heroSub}</p>
                     </div>
-                    <div class="compare-temp">${city.cuaca ? `${city.cuaca.suhu}&deg;C` : '-'}</div>
+                    <div class="compare-temp">${city.cuaca ? `${escapeHtml(city.cuaca.suhu)}<span class="compare-temp-unit">&deg;C</span>` : '-'}</div>
                 </div>
                 <dl class="kv-ledger">
                     <div class="kv-row">
@@ -1033,6 +1224,7 @@
             deltaEl.innerHTML = `
                 <div class="delta-card" data-delta-key="jarak">
                     <div class="delta-head"><span class="delta-title">Jarak Antar Wilayah</span><span class="delta-highlight" data-delta-val></span></div>
+                    <div class="delta-route" aria-hidden="true"><span class="route-node route-node-a"></span><span class="route-line"></span><span class="route-node route-node-b"></span></div>
                     <div class="delta-values"><span data-delta-a></span><span data-delta-b></span></div>
                 </div>
                 <div class="delta-card" data-delta-key="suhu">
@@ -1218,26 +1410,41 @@
         });
     }
 
-    function selectCity(id, shouldOpenPantauan) {
+    function selectCity(id, shouldOpenPantauan, options = {}) {
         const city = findCityById(id);
         if (!city) return;
+        const { fromMap = false, fromMapQuakeId = null } = options;
         state.selectedCityId = city.id;
         renderSelectedInspector();
         flashPanels([...document.querySelectorAll('#grid-pantauan .panel')]);
-        renderMapData();
+        const popupTarget = fromMapQuakeId
+            ? { quakeId: fromMapQuakeId }
+            : (fromMap ? { city: true } : null);
+        renderMapData(popupTarget);
         renderCatalog();
 
         if (mapInstance && window.L && city.latitude !== null && city.longitude !== null) {
-            mapInstance.setView([city.latitude, city.longitude], Math.max(mapInstance.getZoom(), 8));
+            if (fromMapQuakeId) {
+                // Keep camera anchored around clicked earthquake popup.
+            } else if (fromMap) {
+                mapInstance.panTo([city.latitude, city.longitude], { animate: !prefersReducedMotion(), duration: 0.45 });
+            } else {
+                const targetZoom = Math.max(mapInstance.getZoom(), 8);
+                if (prefersReducedMotion()) {
+                    mapInstance.setView([city.latitude, city.longitude], targetZoom);
+                } else {
+                    mapInstance.flyTo([city.latitude, city.longitude], targetZoom, { duration: 0.7, easeLinearity: 0.25 });
+                }
+            }
         }
         if (shouldOpenPantauan) {
             setActiveView('pantauan');
         }
     }
 
-    function renderAll() {
+    function renderAll(animateMetrics = false) {
         pickInitialIds();
-        renderStats();
+        renderStats(animateMetrics);
         populateCitySelects();
         renderSelectedInspector();
         renderRingkasanTable();
@@ -1279,7 +1486,7 @@
             });
             const data = await res.json();
             if (data.snapshot) snapshot = data.snapshot;
-            renderAll();
+            renderAll(true);
             showFeedback(data.status === 'ok' ? 'ok' : 'warning', data.message || 'Data berhasil diperbarui.');
         } catch (err) {
             showFeedback('error', 'Pembaruan gagal dijalankan. Periksa koneksi jaringan lalu coba kembali.');
@@ -1347,6 +1554,12 @@
         document.querySelectorAll('.portal-view[data-view]').forEach((panel) => {
             const isTarget = panel.getAttribute('data-view') === nextView;
             panel.hidden = !isTarget;
+            if (isTarget && !prefersReducedMotion()) {
+                panel.classList.remove('is-entering');
+                void panel.offsetWidth;
+                panel.classList.add('is-entering');
+                setTimeout(() => panel.classList.remove('is-entering'), 460);
+            }
         });
 
         document.querySelectorAll('[data-nav-target]').forEach((link) => {
@@ -1381,7 +1594,11 @@
                     mapInstance.invalidateSize();
                 }
                 if (focusLatLng && mapInstance && window.L) {
-                    mapInstance.setView(focusLatLng, 7);
+                    if (prefersReducedMotion()) {
+                        mapInstance.setView(focusLatLng, 7);
+                    } else {
+                        mapInstance.flyTo(focusLatLng, 7, { duration: 0.75, easeLinearity: 0.25 });
+                    }
                 }
             });
         }
@@ -1394,6 +1611,14 @@
             const active = (b.getAttribute('data-prov-filter') || 'ALL') === state.provFilter;
             b.classList.toggle('chip-active', active);
             b.setAttribute('aria-pressed', String(active));
+        });
+        document.querySelectorAll('[data-prov-bar]').forEach((seg) => {
+            const provName = seg.getAttribute('data-prov-bar') || '';
+            const active = state.provFilter !== 'ALL' && provName === state.provFilter;
+            const dimmed = state.provFilter !== 'ALL' && provName !== state.provFilter;
+            seg.classList.toggle('is-active', active);
+            seg.classList.toggle('is-dimmed', dimmed);
+            seg.setAttribute('aria-pressed', String(active));
         });
         const provSelect = document.getElementById('filter-provinsi-katalog');
         if (provSelect && provSelect.value !== state.provFilter) {
@@ -1493,6 +1718,13 @@
         document.querySelectorAll('[data-prov-filter]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 applyProvinceFilter(btn.getAttribute('data-prov-filter') || 'ALL');
+            });
+        });
+
+        document.querySelectorAll('[data-prov-bar]').forEach((seg) => {
+            seg.addEventListener('click', () => {
+                const targetProv = seg.getAttribute('data-prov-bar') || 'ALL';
+                applyProvinceFilter(state.provFilter === targetProv ? 'ALL' : targetProv);
             });
         });
 

@@ -30,7 +30,7 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></noscript>
-    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=20') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/wilayah.css?v=21') ?>">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 </head>
 <body>
@@ -132,6 +132,16 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
 
         <div class="portal-view" data-view="peta">
             <section class="section-command" aria-labelledby="judul-halaman">
+                <svg class="hero-topo-motif" viewBox="0 0 640 320" fill="none" aria-hidden="true" focusable="false">
+                    <path d="M54 310 C 122 252, 198 242, 266 196 C 338 148, 392 94, 488 64 C 546 46, 594 34, 640 16" stroke="currentColor" stroke-width="1.2" opacity="0.65"/>
+                    <path d="M112 320 C 176 268, 246 254, 314 210 C 384 164, 444 114, 536 86 C 578 72, 612 62, 644 48" stroke="currentColor" stroke-width="1.15" opacity="0.55"/>
+                    <path d="M174 322 C 234 276, 302 262, 366 222 C 430 182, 492 138, 578 112 C 606 104, 628 96, 650 86" stroke="currentColor" stroke-width="1.1" opacity="0.48"/>
+                    <path d="M242 324 C 296 286, 358 274, 418 238 C 478 202, 538 164, 616 142" stroke="currentColor" stroke-width="1" opacity="0.4"/>
+                    <ellipse cx="478" cy="148" rx="92" ry="44" transform="rotate(-18 478 148)" stroke="currentColor" stroke-width="1.15" opacity="0.5"/>
+                    <ellipse cx="478" cy="148" rx="56" ry="26" transform="rotate(-18 478 148)" stroke="currentColor" stroke-width="1.05" opacity="0.45"/>
+                    <ellipse cx="478" cy="148" rx="24" ry="11" transform="rotate(-18 478 148)" stroke="currentColor" stroke-width="1" opacity="0.4"/>
+                    <circle cx="478" cy="148" r="2.8" fill="currentColor" opacity="0.65"/>
+                </svg>
                 <div class="container command-grid">
                     <div class="command-intro">
                         <h1 id="judul-halaman" class="page-title">Portal Wilayah Sumatera</h1>
@@ -177,6 +187,17 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
                                     <span class="metric-note" id="stat-rincian-prov">
                                         Aceh <?= (int) ($perProv['ACEH'] ?? 0) ?> &middot; Sumatera Utara <?= (int) ($perProv['SUMATERA UTARA'] ?? 0) ?> &middot; Sumatera Barat <?= (int) ($perProv['SUMATERA BARAT'] ?? 0) ?>
                                     </span>
+                                    <?php
+                                        $totKota   = max(1, (int) ($stats['total_kota'] ?? 1));
+                                        $pctAceh   = round(((int) ($perProv['ACEH'] ?? 0) / $totKota) * 100, 1);
+                                        $pctSumut  = round(((int) ($perProv['SUMATERA UTARA'] ?? 0) / $totKota) * 100, 1);
+                                        $pctSumbar = max(0, round(100 - $pctAceh - $pctSumut, 1));
+                                    ?>
+                                    <div class="prov-distribution" role="group" aria-label="Proporsi kabupaten dan kota per provinsi">
+                                        <button type="button" id="prov-bar-aceh" class="prov-seg prov-seg-aceh" data-prov-bar="ACEH" aria-pressed="false" style="width: <?= $pctAceh ?>%" title="Aceh: <?= (int) ($perProv['ACEH'] ?? 0) ?> daerah (klik untuk filter peta)" aria-label="Filter peta ke Aceh, <?= (int) ($perProv['ACEH'] ?? 0) ?> daerah"></button>
+                                        <button type="button" id="prov-bar-sumut" class="prov-seg prov-seg-sumut" data-prov-bar="SUMATERA UTARA" aria-pressed="false" style="width: <?= $pctSumut ?>%" title="Sumatera Utara: <?= (int) ($perProv['SUMATERA UTARA'] ?? 0) ?> daerah (klik untuk filter peta)" aria-label="Filter peta ke Sumatera Utara, <?= (int) ($perProv['SUMATERA UTARA'] ?? 0) ?> daerah"></button>
+                                        <button type="button" id="prov-bar-sumbar" class="prov-seg prov-seg-sumbar" data-prov-bar="SUMATERA BARAT" aria-pressed="false" style="width: <?= $pctSumbar ?>%" title="Sumatera Barat: <?= (int) ($perProv['SUMATERA BARAT'] ?? 0) ?> daerah (klik untuk filter peta)" aria-label="Filter peta ke Sumatera Barat, <?= (int) ($perProv['SUMATERA BARAT'] ?? 0) ?> daerah"></button>
+                                    </div>
                                 </dd>
                             </div>
                             <div class="metric-item">
@@ -254,6 +275,11 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
 
                             <div id="peta-leaflet" class="map-canvas" role="region" aria-label="Peta interaktif kabupaten dan kota Sumatera"></div>
                             <div id="peta-svg-fallback" class="map-fallback" hidden></div>
+
+                            <div class="map-coord-readout" id="peta-koordinat-kursor" aria-live="off">
+                                <span class="coord-axis-label">Koordinat</span>
+                                <span class="mono-val" id="peta-koordinat-nilai">2.0500, 98.4500</span>
+                            </div>
 
                             <div class="map-hud" aria-label="Kontrol peta">
                                 <button type="button" id="btn-zoom-in" class="hud-btn" aria-label="Perbesar peta" title="Perbesar peta">
@@ -517,6 +543,6 @@ $jsonAwal      = json_encode($snapshot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
     <script>
         window.WILAYAH_BASE_URL = <?= json_encode(rtrim(base_url('/'), '/')) ?>;
     </script>
-    <script src="<?= base_url('assets/js/wilayah.js?v=19') ?>" defer></script>
+    <script src="<?= base_url('assets/js/wilayah.js?v=21') ?>" defer></script>
 </body>
 </html>
